@@ -1877,7 +1877,7 @@ public static class CanalKeeperProjectBuilder
             else
             {
                 bgTr.SetAsFirstSibling();
-                bgImg = bgTr.GetComponent<Image>() ?? bgTr.gameObject.AddComponent<Image>();
+                bgImg = GetOrAddComponent<Image>(bgTr.gameObject);
             }
 
             StretchFull(bgImg.rectTransform);
@@ -1944,7 +1944,7 @@ public static class CanalKeeperProjectBuilder
         }
         barObj.transform.SetAsFirstSibling();
 
-        Image barImg = barObj.GetComponent<Image>() ?? barObj.AddComponent<Image>();
+        Image barImg = GetOrAddComponent<Image>(barObj);
         RectTransform barRt = barImg.rectTransform;
         barRt.anchorMin = new Vector2(0f, 1f);
         barRt.anchorMax = new Vector2(1f, 1f);
@@ -2014,7 +2014,7 @@ public static class CanalKeeperProjectBuilder
         GameObject obj = existing != null ? existing.gameObject : new GameObject(name);
         if (existing == null) obj.transform.SetParent(parent, false);
 
-        Image img = obj.GetComponent<Image>() ?? obj.AddComponent<Image>();
+        Image img = GetOrAddComponent<Image>(obj);
         SetRect(img.rectTransform, anchorMin, anchorMax, anchoredPos, sizeDelta);
         if (sprite != null)
         {
@@ -2028,11 +2028,11 @@ public static class CanalKeeperProjectBuilder
 
     private static void ApplyTextOutlineAndShadow(GameObject go, Color outlineColor, Color shadowColor)
     {
-        Outline outline = go.GetComponent<Outline>() ?? go.AddComponent<Outline>();
+        Outline outline = GetOrAddComponent<Outline>(go);
         outline.effectColor = outlineColor;
         outline.effectDistance = new Vector2(1.5f, -1.5f);
 
-        Shadow shadow = go.GetComponent<Shadow>() ?? go.AddComponent<Shadow>();
+        Shadow shadow = GetOrAddComponent<Shadow>(go);
         shadow.effectColor = shadowColor;
         shadow.effectDistance = new Vector2(0f, -2.5f);
     }
@@ -2652,7 +2652,7 @@ public static class CanalKeeperProjectBuilder
         GameObject damWall = GameObject.Find("DamWall");
         if (damWall == null) return;
 
-        Animator anim = damWall.GetComponent<Animator>() ?? damWall.AddComponent<Animator>();
+        Animator anim = GetOrAddComponent<Animator>(damWall);
         anim.runtimeAnimatorController = controller;
         anim.applyRootMotion = false;
 
@@ -2680,7 +2680,7 @@ public static class CanalKeeperProjectBuilder
             gateRend.sharedMaterial = steelMat;
         }
 
-        Rigidbody gateRb = gateObj.GetComponent<Rigidbody>() ?? gateObj.AddComponent<Rigidbody>();
+        Rigidbody gateRb = GetOrAddComponent<Rigidbody>(gateObj);
         gateRb.isKinematic = true;
         gateRb.useGravity = false;
 
@@ -2701,25 +2701,28 @@ public static class CanalKeeperProjectBuilder
         vfxObj.transform.localRotation = Quaternion.Euler(20f, 180f, 0f);
         vfxObj.transform.localScale = Vector3.one;
 
-        ParticleSystem ps = vfxObj.GetComponent<ParticleSystem>() ?? vfxObj.AddComponent<ParticleSystem>();
-        var main = ps.main;
-        main.playOnAwake = true;
-        main.loop = true;
-        main.startLifetime = 0.75f;
-        main.startSpeed = 3.6f;
-        main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.42f);
-        main.startColor = new Color(0.90f, 0.98f, 1.0f, 0.88f);
-        main.gravityModifier = 0.85f;
-        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        ParticleSystem ps = GetOrAddComponent<ParticleSystem>(vfxObj);
+        if (ps != null)
+        {
+            var main = ps.main;
+            main.playOnAwake = true;
+            main.loop = true;
+            main.startLifetime = 0.75f;
+            main.startSpeed = 3.6f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.42f);
+            main.startColor = new Color(0.90f, 0.98f, 1.0f, 0.88f);
+            main.gravityModifier = 0.85f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
 
-        var emission = ps.emission;
-        emission.enabled = true;
-        emission.rateOverTime = 52f;
+            var emission = ps.emission;
+            emission.enabled = true;
+            emission.rateOverTime = 52f;
 
-        var shape = ps.shape;
-        shape.enabled = true;
-        shape.shapeType = ParticleSystemShapeType.Box;
-        shape.scale = new Vector3(2.8f, 0.35f, 0.25f);
+            var shape = ps.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(2.8f, 0.35f, 0.25f);
+        }
 
         ParticleSystemRenderer psr = vfxObj.GetComponent<ParticleSystemRenderer>();
         if (psr != null)
@@ -2729,12 +2732,10 @@ public static class CanalKeeperProjectBuilder
         }
 
         // Cinemachine Impulse Source on DamWall for gate slam impact
-        CinemachineImpulseSource damImpulse = damWall.GetComponent<CinemachineImpulseSource>()
-            ?? damWall.AddComponent<CinemachineImpulseSource>();
+        CinemachineImpulseSource damImpulse = GetOrAddComponent<CinemachineImpulseSource>(damWall);
         ConfigureImpulseSource(damImpulse, new Vector3(0.06f, -0.22f, 0.05f), 0.26f);
 
-        DamGateController gateCtrl = damWall.GetComponent<DamGateController>()
-            ?? damWall.AddComponent<DamGateController>();
+        DamGateController gateCtrl = GetOrAddComponent<DamGateController>(damWall);
         gateCtrl.gateAnimator = anim;
         gateCtrl.sluiceGateTransform = gateObj.transform;
         gateCtrl.sluiceGateBody = gateRb;
@@ -2780,7 +2781,7 @@ public static class CanalKeeperProjectBuilder
         Camera cam = Camera.main;
         if (cam != null)
         {
-            CinemachineBrain brain = cam.GetComponent<CinemachineBrain>() ?? cam.gameObject.AddComponent<CinemachineBrain>();
+            CinemachineBrain brain = GetOrAddComponent<CinemachineBrain>(cam.gameObject);
             EditorUtility.SetDirty(brain);
 
             GameObject cmCamObj = GameObject.Find("CanalCinemachineCam");
@@ -2791,17 +2792,14 @@ public static class CanalKeeperProjectBuilder
             cmCamObj.transform.position = cam.transform.position;
             cmCamObj.transform.rotation = cam.transform.rotation;
 
-            CinemachineCamera cmCam = cmCamObj.GetComponent<CinemachineCamera>()
-                ?? cmCamObj.AddComponent<CinemachineCamera>();
+            CinemachineCamera cmCam = GetOrAddComponent<CinemachineCamera>(cmCamObj);
             cmCam.Lens.FieldOfView = cam.fieldOfView;
             cmCam.Priority.Value = 10;
 
-            CinemachineImpulseListener listener = cmCamObj.GetComponent<CinemachineImpulseListener>()
-                ?? cmCamObj.AddComponent<CinemachineImpulseListener>();
+            CinemachineImpulseListener listener = GetOrAddComponent<CinemachineImpulseListener>(cmCamObj);
             listener.Gain = 1.0f;
 
-            MenuCameraDrift drift = cmCamObj.GetComponent<MenuCameraDrift>()
-                ?? cmCamObj.AddComponent<MenuCameraDrift>();
+            MenuCameraDrift drift = GetOrAddComponent<MenuCameraDrift>(cmCamObj);
             drift.focusTarget = new Vector3(-0.35f, 1.35f, 2.5f);
             drift.CaptureGameplayPose();
 
@@ -2812,8 +2810,7 @@ public static class CanalKeeperProjectBuilder
 
         if (gm != null)
         {
-            CinemachineImpulseSource gmImpulse = gm.GetComponent<CinemachineImpulseSource>()
-                ?? gm.gameObject.AddComponent<CinemachineImpulseSource>();
+            CinemachineImpulseSource gmImpulse = GetOrAddComponent<CinemachineImpulseSource>(gm.gameObject);
             ConfigureImpulseSource(gmImpulse, new Vector3(0.08f, -0.18f, 0.05f), 0.22f);
             gm.impulseSource = gmImpulse;
             EditorUtility.SetDirty(gmImpulse);
@@ -2907,7 +2904,7 @@ public static class CanalKeeperProjectBuilder
             Transform titleCardTr = ui.splashPanel.transform.Find("SplashTitleCard");
             GameObject titleCardObj = titleCardTr != null ? titleCardTr.gameObject : new GameObject("SplashTitleCard");
             if (titleCardTr == null) titleCardObj.transform.SetParent(ui.splashPanel.transform, false);
-            Image cardBannerImg = titleCardObj.GetComponent<Image>() ?? titleCardObj.AddComponent<Image>();
+            Image cardBannerImg = GetOrAddComponent<Image>(titleCardObj);
             SetRect(cardBannerImg.rectTransform, new Vector2(0.5f, 0.62f), new Vector2(0.5f, 0.62f), Vector2.zero, new Vector2(780, 210));
             ApplySlicedSprite(cardBannerImg, sprGreyDepth ?? sprGreyFlat, new Color(0.06f, 0.13f, 0.24f, 0.82f));
             cardBannerImg.raycastTarget = false;
@@ -3144,7 +3141,7 @@ public static class CanalKeeperProjectBuilder
         GameObject badgeObj = existing != null ? existing.gameObject : new GameObject(name);
         if (existing == null) badgeObj.transform.SetParent(parent, false);
 
-        Image img = badgeObj.GetComponent<Image>() ?? badgeObj.AddComponent<Image>();
+        Image img = GetOrAddComponent<Image>(badgeObj);
         SetRect(img.rectTransform, anchorMin, anchorMax, anchoredPos, sizeDelta);
         ApplySlicedSprite(img, sprite, new Color(0.08f, 0.14f, 0.24f, 0.86f));
         img.raycastTarget = false;
@@ -3157,7 +3154,7 @@ public static class CanalKeeperProjectBuilder
         }
         else
         {
-            txt = txtTr.GetComponent<Text>() ?? txtTr.gameObject.AddComponent<Text>();
+            txt = GetOrAddComponent<Text>(txtTr.gameObject);
         }
 
         txt.font = font;
@@ -3254,15 +3251,15 @@ public static class CanalKeeperProjectBuilder
 
     private static void ApplyStylizedGoldTitleEffects(GameObject go)
     {
-        UITextGradient grad = go.GetComponent<UITextGradient>() ?? go.AddComponent<UITextGradient>();
+        UITextGradient grad = GetOrAddComponent<UITextGradient>(go);
         grad.topColor = new Color32(255, 253, 240, 255);
         grad.bottomColor = new Color32(255, 198, 56, 255);
 
-        Outline outline = go.GetComponent<Outline>() ?? go.AddComponent<Outline>();
+        Outline outline = GetOrAddComponent<Outline>(go);
         outline.effectColor = new Color(0.04f, 0.10f, 0.24f, 0.96f);
         outline.effectDistance = new Vector2(3f, -3f);
 
-        Shadow shadow = go.GetComponent<Shadow>() ?? go.AddComponent<Shadow>();
+        Shadow shadow = GetOrAddComponent<Shadow>(go);
         shadow.effectColor = new Color(0.02f, 0.05f, 0.12f, 0.78f);
         shadow.effectDistance = new Vector2(0f, -6f);
 
@@ -3432,15 +3429,15 @@ public static class CanalKeeperProjectBuilder
         SetRect(titleTxt.rectTransform, new Vector2(0.5f, 0.68f), new Vector2(0.5f, 0.68f), Vector2.zero, new Vector2(880f, 130f));
         titleTxt.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 1.8f);
 
-        UITextGradient titleGrad = titleTxt.gameObject.GetComponent<UITextGradient>() ?? titleTxt.gameObject.AddComponent<UITextGradient>();
+        UITextGradient titleGrad = GetOrAddComponent<UITextGradient>(titleTxt.gameObject);
         titleGrad.topColor = new Color32(255, 246, 184, 255);    // sunlit warm gold
         titleGrad.bottomColor = new Color32(255, 138, 24, 255);  // vibrant arcade orange
 
-        Outline titleOut = titleTxt.gameObject.GetComponent<Outline>() ?? titleTxt.gameObject.AddComponent<Outline>();
+        Outline titleOut = GetOrAddComponent<Outline>(titleTxt.gameObject);
         titleOut.effectColor = new Color(0.03f, 0.07f, 0.16f, 1f);
         titleOut.effectDistance = new Vector2(4.5f, -4.5f);
 
-        Shadow titleShad = titleTxt.gameObject.GetComponent<Shadow>() ?? titleTxt.gameObject.AddComponent<Shadow>();
+        Shadow titleShad = GetOrAddComponent<Shadow>(titleTxt.gameObject);
         titleShad.effectColor = new Color(0.02f, 0.05f, 0.12f, 0.92f);
         titleShad.effectDistance = new Vector2(0f, -9f);
 
@@ -3491,10 +3488,10 @@ public static class CanalKeeperProjectBuilder
                 playBtn.onClick.RemoveAllListeners();
                 playBtn.onClick.AddListener(ui.OnClickOpenLevelSelect);
             }
-            Shadow playShadow = playTr.GetComponent<Shadow>() ?? playTr.gameObject.AddComponent<Shadow>();
+            Shadow playShadow = GetOrAddComponent<Shadow>(playTr.gameObject);
             playShadow.effectColor = new Color(0.02f, 0.12f, 0.05f, 0.72f);
             playShadow.effectDistance = new Vector2(0f, -8f);
-            UIMenuPolishAnimator bounce = playTr.GetComponent<UIMenuPolishAnimator>() ?? playTr.gameObject.AddComponent<UIMenuPolishAnimator>();
+            UIMenuPolishAnimator bounce = GetOrAddComponent<UIMenuPolishAnimator>(playTr.gameObject);
             bounce.motionType = UIPolishMotionType.GentleBounce;
             bounce.speed = 2.2f;
             bounce.amplitude = 0.08f;
@@ -3511,7 +3508,7 @@ public static class CanalKeeperProjectBuilder
             if (shopTxt != null) shopTxt.text = "UPGRADE SHOP";
             StyleButtonKenney(mm, "ShopBtn", sprYellow, new Color(1.0f, 0.72f, 0.20f, 1f), 26);
             AddButtonCornerIcon(shopTr, sprCoin, new Color(1f, 0.96f, 0.75f));
-            Shadow sSh = shopTr.GetComponent<Shadow>() ?? shopTr.gameObject.AddComponent<Shadow>();
+            Shadow sSh = GetOrAddComponent<Shadow>(shopTr.gameObject);
             sSh.effectColor = new Color(0.18f, 0.08f, 0f, 0.65f);
             sSh.effectDistance = new Vector2(0f, -6f);
         }
@@ -3528,7 +3525,7 @@ public static class CanalKeeperProjectBuilder
         dailyBtn.onClick.AddListener(ui.OnClickDailyChallenge);
         StyleButtonKenney(mm, "DailyBtn", sprRed, new Color(1.0f, 0.44f, 0.34f, 1f), 26);
         AddButtonCornerIcon(dailyBtn.transform, sprStar, new Color(1f, 0.94f, 0.55f));
-        Shadow dSh = dailyBtn.GetComponent<Shadow>() ?? dailyBtn.gameObject.AddComponent<Shadow>();
+        Shadow dSh = GetOrAddComponent<Shadow>(dailyBtn.gameObject);
         dSh.effectColor = new Color(0.22f, 0.04f, 0.04f, 0.65f);
         dSh.effectDistance = new Vector2(0f, -6f);
 
@@ -3540,7 +3537,7 @@ public static class CanalKeeperProjectBuilder
             Text setTxt = setTr.GetComponentInChildren<Text>(true);
             if (setTxt != null) setTxt.text = "⚙ SETTINGS";
             StyleButtonKenney(mm, "SettingsBtn", sprBlue, new Color(0.30f, 0.86f, 1.0f, 1f), 26);
-            Shadow setSh = setTr.GetComponent<Shadow>() ?? setTr.gameObject.AddComponent<Shadow>();
+            Shadow setSh = GetOrAddComponent<Shadow>(setTr.gameObject);
             setSh.effectColor = new Color(0.02f, 0.10f, 0.18f, 0.65f);
             setSh.effectDistance = new Vector2(0f, -6f);
         }
@@ -3554,7 +3551,7 @@ public static class CanalKeeperProjectBuilder
             if (credTxt != null) credTxt.text = "★ CREDITS";
             StyleButtonKenney(mm, "CreditsBtn", sprGreyGloss ?? sprGreyDepth, new Color(0.66f, 0.74f, 0.86f, 1f), 26);
             AddButtonCornerIcon(credTr, sprStar, new Color(1f, 0.92f, 0.35f));
-            Shadow cSh = credTr.GetComponent<Shadow>() ?? credTr.gameObject.AddComponent<Shadow>();
+            Shadow cSh = GetOrAddComponent<Shadow>(credTr.gameObject);
             cSh.effectColor = new Color(0.05f, 0.07f, 0.12f, 0.65f);
             cSh.effectDistance = new Vector2(0f, -6f);
         }
@@ -3762,7 +3759,7 @@ public static class CanalKeeperProjectBuilder
         backBtn.onClick.RemoveAllListeners();
         backBtn.onClick.AddListener(ui.OnClickOpenMenu);
         StyleButtonKenney(panel, "LvlBackBtn", sprBlue, new Color(0.42f, 0.62f, 0.86f, 1f), 34);
-        Shadow backSh = backBtn.GetComponent<Shadow>() ?? backBtn.gameObject.AddComponent<Shadow>();
+        Shadow backSh = GetOrAddComponent<Shadow>(backBtn.gameObject);
         backSh.effectColor = new Color(0.02f, 0.05f, 0.12f, 0.78f);
         backSh.effectDistance = new Vector2(0f, -7f);
     }
@@ -3826,7 +3823,7 @@ public static class CanalKeeperProjectBuilder
         if (btn.GetComponent<UIButtonFeedback>() == null)
             btn.gameObject.AddComponent<UIButtonFeedback>();
 
-        Shadow cardSh = btn.GetComponent<Shadow>() ?? btn.gameObject.AddComponent<Shadow>();
+        Shadow cardSh = GetOrAddComponent<Shadow>(btn.gameObject);
         cardSh.effectColor = new Color(0.02f, 0.05f, 0.12f, 0.70f);
         cardSh.effectDistance = new Vector2(0f, -6f);
 
@@ -3867,6 +3864,14 @@ public static class CanalKeeperProjectBuilder
         }
 
         ui.levelButtons[levelIndex] = btn;
+    }
+
+    private static T GetOrAddComponent<T>(GameObject go) where T : Component
+    {
+        if (go == null) return null;
+        T comp = go.GetComponent<T>();
+        if (comp == null) comp = go.AddComponent<T>();
+        return comp;
     }
 
     private static T CreateOrLoadAsset<T>(string path) where T : ScriptableObject
