@@ -126,6 +126,24 @@ namespace CanalKeeper
             GameObject canvasGo = GameObject.Find("Canvas");
             if (canvasGo == null) return;
             Transform t = canvasGo.transform.Find(path);
+            if (t == null)
+            {
+                int slashIdx = path.IndexOf('/');
+                string rootName = slashIdx > 0 ? path.Substring(0, slashIdx) : null;
+                string leafName = path.Substring(path.LastIndexOf('/') + 1);
+                Transform searchRoot = !string.IsNullOrEmpty(rootName) ? canvasGo.transform.Find(rootName) : canvasGo.transform;
+                if (searchRoot != null)
+                {
+                    foreach (Transform child in searchRoot.GetComponentsInChildren<Transform>(true))
+                    {
+                        if (child.name == leafName)
+                        {
+                            t = child;
+                            break;
+                        }
+                    }
+                }
+            }
             if (t != null && t.TryGetComponent<Button>(out Button btn))
             {
                 btn.onClick.RemoveAllListeners();

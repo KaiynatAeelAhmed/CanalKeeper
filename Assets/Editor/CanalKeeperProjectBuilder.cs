@@ -45,6 +45,7 @@ public static class CanalKeeperProjectBuilder
     private const string KenneyPlayIconPath = "Assets/Art/UI/Extra/Double/icon_play_light.png";
     private const string KenneyGreyGlossPath = "Assets/Art/UI/Grey/Double/button_rectangle_depth_gloss.png";
     private const string MainMenuBgAssetPath = "Assets/Art/UI/MainMenu_BG.jpeg";
+    private const string MainMenuLogoAssetPath = "Assets/Art/UI/CanalKeeper_Logo.png";
     private const string TopHudBackingName = "TopHudBackingBar";
     private const float WheelSlotClearRadius = 2.5f;
 
@@ -122,7 +123,10 @@ public static class CanalKeeperProjectBuilder
         if (ui != null && (ui.menuDailyChallengeText == null || ui.hudDailyChallengeText == null || ui.splashLoadingSlider == null || ui.splashTitleCard == null))
             return true;
 
-        if (ui != null && ui.mainMenuPanel != null && (ui.mainMenuPanel.transform.Find("FooterCredit") == null || ui.mainMenuPanel.transform.Find("DailyBtn") == null))
+        if (ui != null && ui.mainMenuPanel != null
+            && (ui.mainMenuPanel.transform.Find("FooterCredit") == null
+                || ui.mainMenuPanel.transform.Find("MenuButtonStack") == null
+                || FindChildRecursive(ui.mainMenuPanel.transform, "CanalKeeperLogo") == null))
             return true;
 
         if (ui != null && ui.levelSelectCoinsText == null)
@@ -3287,8 +3291,20 @@ public static class CanalKeeperProjectBuilder
         Sprite sprPlayIcon = LoadOrConfigureSlicedSprite(KenneyPlayIconPath, Vector4.zero);
         Sprite sprGreyGloss = LoadOrConfigureSlicedSprite(KenneyGreyGlossPath, new Vector4(24, 28, 24, 28));
 
+        // Preserve key interactive buttons before rebuilding layout containers
+        Transform playTr = FindChildRecursive(mm, "PlayBtn");
+        Transform shopTr = FindChildRecursive(mm, "ShopBtn");
+        Transform dailyTr = FindChildRecursive(mm, "DailyBtn");
+        Transform setTr = FindChildRecursive(mm, "SettingsBtn");
+        Transform credTr = FindChildRecursive(mm, "CreditsBtn");
+        if (playTr != null) playTr.SetParent(mm, false);
+        if (shopTr != null) shopTr.SetParent(mm, false);
+        if (dailyTr != null) dailyTr.SetParent(mm, false);
+        if (setTr != null) setTr.SetParent(mm, false);
+        if (credTr != null) credTr.SetParent(mm, false);
+
         // Clean up legacy layout containers we are replacing
-        string[] legacyNames = { "MainMenuCard", "MenuTitleBanner", "LevelsBtn", "TitleLogoGroup", "FooterCredit" };
+        string[] legacyNames = { "MainMenuCard", "MenuTitleBanner", "LevelsBtn", "TitleLogoGroup", "MenuButtonStack", "FooterCredit", "Title" };
         foreach (string leg in legacyNames)
         {
             Transform old = mm.Find(leg);
@@ -3322,8 +3338,8 @@ public static class CanalKeeperProjectBuilder
             }
         }
 
-        // 1. TOP-RIGHT PROMINENT COIN PILL (Dark translucent pill + gold border + spinning gold coin)
-        Transform menuCoinsTr = mm.Find("MenuCoins");
+        // 1. TOP HUD BAR (Top-Left Daily Bonus & Top-Right Coins Pill with >=24px top margin so neither clips)
+        Transform menuCoinsTr = FindChildRecursive(mm, "MenuCoins");
         if (menuCoinsTr == null && ui.menuCoinsText != null) menuCoinsTr = ui.menuCoinsText.transform;
         if (menuCoinsTr != null) menuCoinsTr.SetParent(mm, false);
 
@@ -3337,9 +3353,9 @@ public static class CanalKeeperProjectBuilder
         pillRt.anchorMin = new Vector2(1f, 1f);
         pillRt.anchorMax = new Vector2(1f, 1f);
         pillRt.pivot = new Vector2(1f, 1f);
-        pillRt.anchoredPosition = new Vector2(-28f, -30f);
-        pillRt.sizeDelta = new Vector2(360f, 76f);
-        ApplySlicedSprite(pillBg, sprGreyFlat, new Color(0.05f, 0.09f, 0.16f, 0.84f));
+        pillRt.anchoredPosition = new Vector2(-28f, -28f);
+        pillRt.sizeDelta = new Vector2(360f, 70f);
+        ApplySlicedSprite(pillBg, sprGreyFlat, new Color(0.05f, 0.09f, 0.16f, 0.86f));
         pillBg.raycastTarget = false;
 
         // Subtle gold/yellow border around Coin Pill
@@ -3398,91 +3414,109 @@ public static class CanalKeeperProjectBuilder
             }
         }
 
-        // Top-Left Compact Daily Challenge Badge (balanced opposite Top-Right Coin Pill)
+        // Top-Left Compact Daily Challenge Badge (top-pivot with 28px top padding — never clips!)
         ui.menuDailyChallengeText = CreateOrUpdateDailyBadge(
             mm,
             "MenuDailyBadge",
             new Vector2(0f, 1f), new Vector2(0f, 1f),
-            new Vector2(240f, -64f), new Vector2(420f, 60f),
+            new Vector2(28f, -28f), new Vector2(420f, 62f),
             sprBorder ?? sprGreyFlat,
             font, 20);
+        Transform dailyBadgeTr = mm.Find("MenuDailyBadge");
+        if (dailyBadgeTr != null && dailyBadgeTr.TryGetComponent<RectTransform>(out RectTransform dbRt))
+        {
+            dbRt.pivot = new Vector2(0f, 1f);
+            dbRt.anchoredPosition = new Vector2(28f, -28f);
+        }
 
-        // 2. STYLIZED TWO-TIER ARCADE TITLE LOGO (Upper-Center)
+        // 2. 3D TRANSPARENT TITLE LOGO (CanalKeeper_Logo.png) + CORAL RIBBON SUBTITLE IN UPPER SKY
         GameObject titleGroup = new GameObject("TitleLogoGroup");
         titleGroup.transform.SetParent(mm, false);
         RectTransform tgRt = titleGroup.AddComponent<RectTransform>();
-        SetRect(tgRt, new Vector2(0.5f, 0.805f), new Vector2(0.5f, 0.805f), Vector2.zero, new Vector2(920f, 240f));
+        tgRt.anchorMin = new Vector2(0.5f, 1f);
+        tgRt.anchorMax = new Vector2(0.5f, 1f);
+        tgRt.pivot = new Vector2(0.5f, 1f);
+        tgRt.anchoredPosition = new Vector2(0f, -104f);
+        tgRt.sizeDelta = new Vector2(880f, 320f);
 
-        // Top Line: Chunky tilted "CANAL KEEPER" with warm gold-to-orange gradient + thick dark navy outline + drop shadow
-        Transform titleTr = mm.Find("Title");
-        Text titleTxt = titleTr != null
-            ? titleTr.GetComponent<Text>()
-            : CreateText(titleGroup.transform, "Title", "CANAL KEEPER", font, 86, Color.white);
-        titleTxt.transform.SetParent(titleGroup.transform, false);
-        titleTxt.text = "CANAL KEEPER";
-        titleTxt.font = font;
-        titleTxt.fontSize = 86;
-        titleTxt.fontStyle = FontStyle.Bold;
-        titleTxt.alignment = TextAnchor.MiddleCenter;
-        titleTxt.color = Color.white;
-        titleTxt.raycastTarget = false;
-        SetRect(titleTxt.rectTransform, new Vector2(0.5f, 0.68f), new Vector2(0.5f, 0.68f), Vector2.zero, new Vector2(880f, 130f));
-        titleTxt.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 1.8f);
+        Sprite logoSprite = File.Exists(MainMenuLogoAssetPath)
+            ? LoadOrConfigureSlicedSprite(MainMenuLogoAssetPath, Vector4.zero)
+            : null;
 
-        UITextGradient titleGrad = GetOrAddComponent<UITextGradient>(titleTxt.gameObject);
-        titleGrad.topColor = new Color32(255, 246, 184, 255);    // sunlit warm gold
-        titleGrad.bottomColor = new Color32(255, 138, 24, 255);  // vibrant arcade orange
+        GameObject logoObj = new GameObject("CanalKeeperLogo");
+        logoObj.transform.SetParent(titleGroup.transform, false);
+        Image logoImg = logoObj.AddComponent<Image>();
+        RectTransform logoRt = logoImg.rectTransform;
+        logoRt.anchorMin = new Vector2(0.5f, 1f);
+        logoRt.anchorMax = new Vector2(0.5f, 1f);
+        logoRt.pivot = new Vector2(0.5f, 1f);
+        logoRt.anchoredPosition = new Vector2(0f, 0f);
+        logoRt.sizeDelta = new Vector2(760f, 224f);
+        if (logoSprite != null) logoImg.sprite = logoSprite;
+        logoImg.preserveAspect = true;
+        logoImg.color = Color.white;
+        logoImg.raycastTarget = false;
 
-        Outline titleOut = GetOrAddComponent<Outline>(titleTxt.gameObject);
-        titleOut.effectColor = new Color(0.03f, 0.07f, 0.16f, 1f);
-        titleOut.effectDistance = new Vector2(4.5f, -4.5f);
-
-        Shadow titleShad = GetOrAddComponent<Shadow>(titleTxt.gameObject);
-        titleShad.effectColor = new Color(0.02f, 0.05f, 0.12f, 0.92f);
-        titleShad.effectDistance = new Vector2(0f, -9f);
-
-        // Colorful Coral-Orange Ribbon Banner below title: "WATER POWER TYCOON"
+        // Colorful Coral-Red Ribbon Banner neatly underneath the 3D logo with comfortable padding
         GameObject ribbonObj = new GameObject("TitleRibbon");
         ribbonObj.transform.SetParent(titleGroup.transform, false);
         Image ribbonImg = ribbonObj.AddComponent<Image>();
-        SetRect(ribbonImg.rectTransform, new Vector2(0.5f, 0.21f), new Vector2(0.5f, 0.21f), Vector2.zero, new Vector2(560f, 68f));
-        ribbonImg.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -1.2f);
-        ApplySlicedSprite(ribbonImg, sprRed ?? sprYellow, new Color(1.0f, 0.44f, 0.24f, 1f));
+        RectTransform ribRt = ribbonImg.rectTransform;
+        ribRt.anchorMin = new Vector2(0.5f, 1f);
+        ribRt.anchorMax = new Vector2(0.5f, 1f);
+        ribRt.pivot = new Vector2(0.5f, 1f);
+        ribRt.anchoredPosition = new Vector2(0f, -242f);
+        ribRt.sizeDelta = new Vector2(540f, 62f);
+        ribRt.localRotation = Quaternion.Euler(0f, 0f, -1.0f);
+        ApplySlicedSprite(ribbonImg, sprRed ?? sprYellow, new Color(0.96f, 0.34f, 0.24f, 1f));
         ribbonImg.raycastTarget = false;
 
-        // Ribbon end tails (subtle darker coral wings)
-        CreateRibbonWing(ribbonObj.transform, "LeftWing", new Vector2(-296f, -6f), new Vector2(56f, 52f), sprGreyFlat, new Color(0.76f, 0.24f, 0.14f, 0.95f));
-        CreateRibbonWing(ribbonObj.transform, "RightWing", new Vector2(296f, -6f), new Vector2(56f, 52f), sprGreyFlat, new Color(0.76f, 0.24f, 0.14f, 0.95f));
+        CreateRibbonWing(ribbonObj.transform, "LeftWing", new Vector2(-284f, -5f), new Vector2(52f, 48f), sprGreyFlat, new Color(0.72f, 0.20f, 0.14f, 0.95f));
+        CreateRibbonWing(ribbonObj.transform, "RightWing", new Vector2(284f, -5f), new Vector2(52f, 48f), sprGreyFlat, new Color(0.72f, 0.20f, 0.14f, 0.95f));
 
-        Text subTxt = CreateText(ribbonObj.transform, "SubtitleText", "WATER POWER TYCOON", font, 29, Color.white);
+        Text subTxt = CreateText(ribbonObj.transform, "SubtitleText", "WATER POWER TYCOON", font, 28, Color.white);
         subTxt.fontStyle = FontStyle.Bold;
         subTxt.raycastTarget = false;
         StretchFull(subTxt.rectTransform);
         ApplyTextOutlineAndShadow(subTxt.gameObject, new Color(0.06f, 0.04f, 0.12f, 0.95f), new Color(0f, 0f, 0f, 0.72f));
 
-        // Twinkling Golden Stars & Hydro Droplet Sparkles around the Title
+        // Subtle Twinkling Golden Stars around the Logo
         if (sprStar != null)
         {
-            CreateTitleSparkle(titleGroup.transform, "Sparkle_TL", new Vector2(-375f, 58f), 46f, sprStar, new Color(1f, 0.92f, 0.35f), 0.0f);
-            CreateTitleSparkle(titleGroup.transform, "Sparkle_TR", new Vector2(382f, 66f), 40f, sprStar, new Color(1f, 0.95f, 0.55f), 1.4f);
-            CreateTitleSparkle(titleGroup.transform, "Sparkle_BL", new Vector2(-320f, -62f), 32f, sprStar, new Color(1f, 0.88f, 0.32f), 2.6f);
-            CreateTitleSparkle(titleGroup.transform, "Sparkle_BR", new Vector2(325f, -56f), 36f, sprStar, new Color(1f, 0.92f, 0.45f), 3.9f);
-        }
-        if (sprDrop != null)
-        {
-            CreateTitleSparkle(titleGroup.transform, "HydroDrop_L", new Vector2(-340f, -8f), 24f, sprDrop, new Color(0.32f, 0.92f, 1f), 0.8f);
-            CreateTitleSparkle(titleGroup.transform, "HydroDrop_R", new Vector2(342f, 0f), 24f, sprDrop, new Color(0.32f, 0.92f, 1f), 2.1f);
+            CreateTitleSparkle(titleGroup.transform, "Sparkle_TL", new Vector2(-365f, 75f), 42f, sprStar, new Color(1f, 0.92f, 0.35f), 0.0f);
+            CreateTitleSparkle(titleGroup.transform, "Sparkle_TR", new Vector2(365f, 82f), 38f, sprStar, new Color(1f, 0.95f, 0.55f), 1.4f);
+            CreateTitleSparkle(titleGroup.transform, "Sparkle_BL", new Vector2(-305f, -110f), 30f, sprStar, new Color(1f, 0.88f, 0.32f), 2.6f);
+            CreateTitleSparkle(titleGroup.transform, "Sparkle_BR", new Vector2(305f, -104f), 34f, sprStar, new Color(1f, 0.92f, 0.45f), 3.9f);
         }
 
-        // 3. POLISHED CHUNKY GLOSSY KENNEY BUTTON LAYOUT (Lower Third — leaves middle village open!)
-        // Hero GREEN Action Button: "▶ PLAY / LEVEL SELECT"
-        Transform playTr = mm.Find("PlayBtn");
+        // 3. CLEAN LAYOUTGROUP BUTTON STACK (Lower Third, generous margin above FooterCredit)
+        GameObject stackObj = new GameObject("MenuButtonStack");
+        stackObj.transform.SetParent(mm, false);
+        RectTransform stackRt = stackObj.AddComponent<RectTransform>();
+        stackRt.anchorMin = new Vector2(0.5f, 0f);
+        stackRt.anchorMax = new Vector2(0.5f, 0f);
+        stackRt.pivot = new Vector2(0.5f, 0f);
+        stackRt.anchoredPosition = new Vector2(0f, 78f);
+        stackRt.sizeDelta = new Vector2(680f, 308f);
+
+        VerticalLayoutGroup vlg = stackObj.AddComponent<VerticalLayoutGroup>();
+        vlg.spacing = 14f;
+        vlg.childAlignment = TextAnchor.MiddleCenter;
+        vlg.childControlWidth = true;
+        vlg.childControlHeight = false;
+        vlg.childForceExpandWidth = true;
+        vlg.childForceExpandHeight = false;
+
+        // Row 1: Big Rounded Green Button "▶ PLAY / LEVEL SELECT"
         if (playTr != null)
         {
-            SetRect(playTr.GetComponent<RectTransform>(), new Vector2(0.5f, 0.285f), new Vector2(0.5f, 0.285f), Vector2.zero, new Vector2(680f, 122f));
+            playTr.SetParent(stackObj.transform, false);
+            playTr.GetComponent<RectTransform>().sizeDelta = new Vector2(680f, 108f);
+            LayoutElement playLe = GetOrAddComponent<LayoutElement>(playTr.gameObject);
+            playLe.preferredHeight = 108f;
             Text playTxt = playTr.GetComponentInChildren<Text>(true);
             if (playTxt != null) playTxt.text = "▶ PLAY / LEVEL SELECT";
-            StyleButtonKenney(mm, "PlayBtn", sprGreen, Color.white, 38);
+            StyleButtonKenney(stackObj.transform, "PlayBtn", sprGreen, Color.white, 36);
             if (playTr.TryGetComponent<Button>(out Button playBtn))
             {
                 playBtn.onClick.RemoveAllListeners();
@@ -3490,87 +3524,175 @@ public static class CanalKeeperProjectBuilder
             }
             Shadow playShadow = GetOrAddComponent<Shadow>(playTr.gameObject);
             playShadow.effectColor = new Color(0.02f, 0.12f, 0.05f, 0.72f);
-            playShadow.effectDistance = new Vector2(0f, -8f);
+            playShadow.effectDistance = new Vector2(0f, -7f);
             UIMenuPolishAnimator bounce = GetOrAddComponent<UIMenuPolishAnimator>(playTr.gameObject);
             bounce.motionType = UIPolishMotionType.GentleBounce;
             bounce.speed = 2.2f;
-            bounce.amplitude = 0.08f;
+            bounce.amplitude = 0.06f;
         }
 
-        // Clean 2x2 Grid Below Hero Play Button:
-        // Row 1: UPGRADE SHOP (Orange/Yellow) | DAILY (Red/Coral)
-        // Row 2: SETTINGS (Blue/Teal)         | CREDITS (Grey/Slate)
-        Transform shopTr = mm.Find("ShopBtn");
+        // Row 2: UPGRADE SHOP (Orange) | DAILY (Red)
+        GameObject row2 = CreateButtonRow(stackObj.transform, "ButtonRow_2", 86f, 18f);
         if (shopTr != null)
         {
-            SetRect(shopTr.GetComponent<RectTransform>(), new Vector2(0.5f, 0.195f), new Vector2(0.5f, 0.195f), new Vector2(-172f, 0f), new Vector2(328f, 88f));
+            shopTr.SetParent(row2.transform, false);
             Text shopTxt = shopTr.GetComponentInChildren<Text>(true);
             if (shopTxt != null) shopTxt.text = "UPGRADE SHOP";
-            StyleButtonKenney(mm, "ShopBtn", sprYellow, new Color(1.0f, 0.72f, 0.20f, 1f), 26);
+            StyleButtonKenney(row2.transform, "ShopBtn", sprYellow, new Color(1.0f, 0.72f, 0.20f, 1f), 25);
             AddButtonCornerIcon(shopTr, sprCoin, new Color(1f, 0.96f, 0.75f));
             Shadow sSh = GetOrAddComponent<Shadow>(shopTr.gameObject);
             sSh.effectColor = new Color(0.18f, 0.08f, 0f, 0.65f);
             sSh.effectDistance = new Vector2(0f, -6f);
         }
 
-        // Red/Coral Button: DAILY
-        Transform dailyTr = mm.Find("DailyBtn");
         Button dailyBtn = dailyTr != null
             ? dailyTr.GetComponent<Button>()
-            : CreateButton(mm, "DailyBtn", "★ DAILY", font, 26, Color.white, Color.white);
-        SetRect(dailyBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.195f), new Vector2(0.5f, 0.195f), new Vector2(172f, 0f), new Vector2(328f, 88f));
+            : CreateButton(row2.transform, "DailyBtn", "★ DAILY", font, 25, Color.white, Color.white);
+        dailyBtn.transform.SetParent(row2.transform, false);
         Text dailyTxt = dailyBtn.GetComponentInChildren<Text>(true);
         if (dailyTxt != null) dailyTxt.text = "★ DAILY";
         dailyBtn.onClick.RemoveAllListeners();
         dailyBtn.onClick.AddListener(ui.OnClickDailyChallenge);
-        StyleButtonKenney(mm, "DailyBtn", sprRed, new Color(1.0f, 0.44f, 0.34f, 1f), 26);
+        StyleButtonKenney(row2.transform, "DailyBtn", sprRed, new Color(1.0f, 0.44f, 0.34f, 1f), 25);
         AddButtonCornerIcon(dailyBtn.transform, sprStar, new Color(1f, 0.94f, 0.55f));
         Shadow dSh = GetOrAddComponent<Shadow>(dailyBtn.gameObject);
         dSh.effectColor = new Color(0.22f, 0.04f, 0.04f, 0.65f);
         dSh.effectDistance = new Vector2(0f, -6f);
 
-        // Blue/Teal Button: SETTINGS
-        Transform setTr = mm.Find("SettingsBtn");
+        // Row 3: SETTINGS (Blue) | CREDITS (Slate/Purple)
+        GameObject row3 = CreateButtonRow(stackObj.transform, "ButtonRow_3", 86f, 18f);
         if (setTr != null)
         {
-            SetRect(setTr.GetComponent<RectTransform>(), new Vector2(0.5f, 0.115f), new Vector2(0.5f, 0.115f), new Vector2(-172f, 0f), new Vector2(328f, 86f));
+            setTr.SetParent(row3.transform, false);
             Text setTxt = setTr.GetComponentInChildren<Text>(true);
             if (setTxt != null) setTxt.text = "⚙ SETTINGS";
-            StyleButtonKenney(mm, "SettingsBtn", sprBlue, new Color(0.30f, 0.86f, 1.0f, 1f), 26);
+            StyleButtonKenney(row3.transform, "SettingsBtn", sprBlue, new Color(0.30f, 0.86f, 1.0f, 1f), 25);
             Shadow setSh = GetOrAddComponent<Shadow>(setTr.gameObject);
             setSh.effectColor = new Color(0.02f, 0.10f, 0.18f, 0.65f);
             setSh.effectDistance = new Vector2(0f, -6f);
         }
 
-        // Grey/Slate Button: CREDITS
-        Transform credTr = mm.Find("CreditsBtn");
         if (credTr != null)
         {
-            SetRect(credTr.GetComponent<RectTransform>(), new Vector2(0.5f, 0.115f), new Vector2(0.5f, 0.115f), new Vector2(172f, 0f), new Vector2(328f, 86f));
+            credTr.SetParent(row3.transform, false);
             Text credTxt = credTr.GetComponentInChildren<Text>(true);
             if (credTxt != null) credTxt.text = "★ CREDITS";
-            StyleButtonKenney(mm, "CreditsBtn", sprGreyGloss ?? sprGreyDepth, new Color(0.66f, 0.74f, 0.86f, 1f), 26);
+            StyleButtonKenney(row3.transform, "CreditsBtn", sprGreyGloss ?? sprGreyDepth, new Color(0.62f, 0.46f, 0.92f, 1f), 25);
             AddButtonCornerIcon(credTr, sprStar, new Color(1f, 0.92f, 0.35f));
             Shadow cSh = GetOrAddComponent<Shadow>(credTr.gameObject);
-            cSh.effectColor = new Color(0.05f, 0.07f, 0.12f, 0.65f);
+            cSh.effectColor = new Color(0.08f, 0.04f, 0.18f, 0.65f);
             cSh.effectDistance = new Vector2(0f, -6f);
         }
 
-        if (ui.offlineBannerPanel != null)
-        {
-            SetRect(ui.offlineBannerPanel.GetComponent<RectTransform>(), new Vector2(0.5f, 0.075f), new Vector2(0.5f, 0.075f), Vector2.zero, new Vector2(800f, 82f));
-            if (ui.offlineBannerPanel.TryGetComponent<Image>(out Image offImg))
-                ApplySlicedSprite(offImg, sprGreyDepth ?? sprGreyFlat, new Color(0.08f, 0.22f, 0.35f, 0.94f));
-            StyleButtonKenney(ui.offlineBannerPanel.transform, "OffOk", sprGreen, Color.white, 24);
-        }
-
-        // 4. FOOTER CREDIT
-        Text footer = CreateText(mm, "FooterCredit", "CG223 Game Programming · Kaiynat Aeel Ahmed · 241990", font, 22, new Color(0.96f, 0.98f, 1f, 0.90f));
+        // 4. FOOTER CREDIT (Clean bottom margin below MenuButtonStack)
+        Text footer = CreateText(mm, "FooterCredit", "CG223 Game Programming · Kaiynat Aeel Ahmed · 241990", font, 22, new Color(0.96f, 0.98f, 1f, 0.92f));
         footer.fontStyle = FontStyle.Bold;
         footer.raycastTarget = false;
-        SetRect(footer.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(960f, 40f));
+        SetRect(footer.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 28f), new Vector2(960f, 38f));
         ApplyTextOutlineAndShadow(footer.gameObject, new Color(0.03f, 0.06f, 0.14f, 0.95f), new Color(0f, 0f, 0f, 0.80f));
         EditorUtility.SetDirty(footer);
+
+        // 5. OFFLINE EARNINGS MODAL OVERLAY (Centered popup with dimmed backdrop — NEVER overlaps buttons or footer!)
+        if (ui.offlineBannerPanel != null)
+        {
+            Transform offRoot = ui.offlineBannerPanel.transform;
+            offRoot.SetAsLastSibling();
+            StretchFull(offRoot.GetComponent<RectTransform>());
+            if (offRoot.TryGetComponent<Image>(out Image dimBg))
+            {
+                dimBg.sprite = null;
+                dimBg.color = new Color(0.02f, 0.05f, 0.10f, 0.72f);
+                dimBg.raycastTarget = true;
+            }
+
+            Transform offTxtTr = FindChildRecursive(offRoot, "OffTxt");
+            Transform offOkTr = FindChildRecursive(offRoot, "OffOk");
+
+            Transform existingCard = offRoot.Find("OfflineModalCard");
+            if (existingCard != null)
+            {
+                if (offTxtTr != null) offTxtTr.SetParent(offRoot, false);
+                if (offOkTr != null) offOkTr.SetParent(offRoot, false);
+                Object.DestroyImmediate(existingCard.gameObject);
+            }
+
+            GameObject modalCard = new GameObject("OfflineModalCard");
+            modalCard.transform.SetParent(offRoot, false);
+            Image cardImg = modalCard.AddComponent<Image>();
+            SetRect(cardImg.rectTransform, new Vector2(0.5f, 0.52f), new Vector2(0.5f, 0.52f), Vector2.zero, new Vector2(720f, 310f));
+            ApplySlicedSprite(cardImg, sprGreyDepth ?? sprGreyFlat, new Color(0.08f, 0.15f, 0.26f, 0.98f));
+
+            GameObject modalBorder = new GameObject("ModalGoldBorder");
+            modalBorder.transform.SetParent(modalCard.transform, false);
+            Image mbImg = modalBorder.AddComponent<Image>();
+            StretchFull(mbImg.rectTransform);
+            ApplySlicedSprite(mbImg, sprBorder ?? sprGreyFlat, new Color(1.0f, 0.82f, 0.24f, 0.95f));
+            mbImg.raycastTarget = false;
+
+            Text modalHeader = CreateText(modalCard.transform, "OfflineHeader", "WELCOME BACK!", font, 38, new Color(1.0f, 0.88f, 0.30f));
+            modalHeader.fontStyle = FontStyle.Bold;
+            SetRect(modalHeader.rectTransform, new Vector2(0.5f, 0.82f), new Vector2(0.5f, 0.82f), Vector2.zero, new Vector2(640f, 54f));
+            ApplyTextOutlineAndShadow(modalHeader.gameObject, new Color(0.03f, 0.06f, 0.12f, 0.95f), new Color(0f, 0f, 0f, 0.7f));
+
+            if (offTxtTr != null)
+            {
+                offTxtTr.SetParent(modalCard.transform, false);
+                if (offTxtTr.TryGetComponent<Text>(out Text offTxt))
+                {
+                    offTxt.font = font;
+                    offTxt.fontSize = 28;
+                    offTxt.fontStyle = FontStyle.Bold;
+                    offTxt.color = Color.white;
+                    offTxt.alignment = TextAnchor.MiddleCenter;
+                    SetRect(offTxt.rectTransform, new Vector2(0.5f, 0.52f), new Vector2(0.5f, 0.52f), Vector2.zero, new Vector2(640f, 88f));
+                    ApplyTextOutlineAndShadow(offTxt.gameObject, new Color(0.03f, 0.06f, 0.12f, 0.9f), new Color(0f, 0f, 0f, 0.65f));
+                }
+            }
+
+            if (offOkTr != null)
+            {
+                offOkTr.SetParent(modalCard.transform, false);
+                SetRect(offOkTr.GetComponent<RectTransform>(), new Vector2(0.5f, 0.20f), new Vector2(0.5f, 0.20f), Vector2.zero, new Vector2(280f, 78f));
+                Text okTxt = offOkTr.GetComponentInChildren<Text>(true);
+                if (okTxt != null) okTxt.text = "COLLECT!";
+                StyleButtonKenney(modalCard.transform, "OffOk", sprGreen, Color.white, 30);
+                if (offOkTr.TryGetComponent<Button>(out Button okBtn))
+                {
+                    okBtn.onClick.RemoveAllListeners();
+                    okBtn.onClick.AddListener(ui.OnClickDismissOffline);
+                }
+            }
+        }
+    }
+
+    private static GameObject CreateButtonRow(Transform parent, string name, float height, float spacing)
+    {
+        GameObject row = new GameObject(name);
+        row.transform.SetParent(parent, false);
+        RectTransform rt = row.AddComponent<RectTransform>();
+        rt.sizeDelta = new Vector2(680f, height);
+
+        LayoutElement le = row.AddComponent<LayoutElement>();
+        le.preferredHeight = height;
+
+        HorizontalLayoutGroup hlg = row.AddComponent<HorizontalLayoutGroup>();
+        hlg.spacing = spacing;
+        hlg.childAlignment = TextAnchor.MiddleCenter;
+        hlg.childControlWidth = true;
+        hlg.childControlHeight = true;
+        hlg.childForceExpandWidth = true;
+        hlg.childForceExpandHeight = true;
+        return row;
+    }
+
+    private static Transform FindChildRecursive(Transform root, string childName)
+    {
+        if (root == null) return null;
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name == childName) return t;
+        }
+        return null;
     }
 
     private static void CreateRibbonWing(Transform parent, string name, Vector2 pos, Vector2 size, Sprite sprite, Color color)
