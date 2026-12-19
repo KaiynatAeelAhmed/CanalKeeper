@@ -53,6 +53,7 @@ namespace CanalKeeper
         [Header("End Screen UI")]
         public Text endTitleText;
         public Text endSummaryText;
+        public Image[] endStarIcons;
         public Button watchAdButton;
         public Text watchAdButtonText;
         public Button nextLevelButton;
@@ -118,6 +119,7 @@ namespace CanalKeeper
             WireButton("EndRunPanel/NextLevelBtn", OnClickNextLevel);
             WireButton("EndRunPanel/RetryEndBtn", OnClickRetry);
             WireButton("EndRunPanel/ShopEndBtn", OnClickOpenShop);
+            WireButton("EndRunPanel/EndMainMenuBtn", OnClickOpenMenu);
             WireButton("MockAdPanel/CloseAdBtn", OnClickCloseMockAd);
         }
 
@@ -272,15 +274,48 @@ namespace CanalKeeper
 
         private void HandleStateChanged(GameState state)
         {
-            if (splashPanel != null) splashPanel.SetActive(state == GameState.Splash);
-            if (mainMenuPanel != null) mainMenuPanel.SetActive(state == GameState.MainMenu);
-            if (levelSelectPanel != null) levelSelectPanel.SetActive(state == GameState.LevelSelect);
-            if (gameplayHudPanel != null) gameplayHudPanel.SetActive(state == GameState.Playing || state == GameState.Paused);
-            if (pausePanel != null) pausePanel.SetActive(state == GameState.Paused);
-            if (endRunPanel != null) endRunPanel.SetActive(state == GameState.Won || state == GameState.Lost);
-            if (shopPanel != null) shopPanel.SetActive(state == GameState.Shop);
-            if (settingsPanel != null) settingsPanel.SetActive(state == GameState.Settings);
+            // Exclusive visibility: turn ALL panels off first so zero ghost UI can overlap
+            if (splashPanel != null) splashPanel.SetActive(false);
+            if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
+            if (levelSelectPanel != null) levelSelectPanel.SetActive(false);
+            if (gameplayHudPanel != null) gameplayHudPanel.SetActive(false);
+            if (pausePanel != null) pausePanel.SetActive(false);
+            if (endRunPanel != null) endRunPanel.SetActive(false);
+            if (shopPanel != null) shopPanel.SetActive(false);
+            if (settingsPanel != null) settingsPanel.SetActive(false);
             if (creditsPanel != null) creditsPanel.SetActive(false);
+            if (mockAdPanel != null) mockAdPanel.SetActive(false);
+            if (offlineBannerPanel != null) offlineBannerPanel.SetActive(false);
+
+            // Enable ONLY the single screen matching the active state
+            switch (state)
+            {
+                case GameState.Splash:
+                    if (splashPanel != null) splashPanel.SetActive(true);
+                    break;
+                case GameState.MainMenu:
+                    if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
+                    break;
+                case GameState.LevelSelect:
+                    if (levelSelectPanel != null) levelSelectPanel.SetActive(true);
+                    break;
+                case GameState.Shop:
+                    if (shopPanel != null) shopPanel.SetActive(true);
+                    break;
+                case GameState.Settings:
+                    if (settingsPanel != null) settingsPanel.SetActive(true);
+                    break;
+                case GameState.Playing:
+                    if (gameplayHudPanel != null) gameplayHudPanel.SetActive(true);
+                    break;
+                case GameState.Paused:
+                    if (pausePanel != null) pausePanel.SetActive(true);
+                    break;
+                case GameState.Won:
+                case GameState.Lost:
+                    if (endRunPanel != null) endRunPanel.SetActive(true);
+                    break;
+            }
 
             if (offlineBannerPanel != null && GameManager.Instance != null)
             {
@@ -386,17 +421,17 @@ namespace CanalKeeper
                 bool won = gm.CurrentState == GameState.Won;
                 if (endTitleText != null)
                 {
-                    endTitleText.text = won ? "DAM GOOD JOB!\nSTAGE CLEARED!" : "OH NO!\nDRIED OUT!";
+                    endTitleText.text = won ? "DAM GOOD JOB!\nSTAGE COMPLETE!" : "OH NO!\nDRIED OUT!";
                     endTitleText.color = Color.white;
                     endTitleText.fontStyle = FontStyle.Bold;
-                    endTitleText.rectTransform.localRotation = Quaternion.Euler(0f, 0f, won ? 2.2f : -2.2f);
+                    endTitleText.rectTransform.localRotation = Quaternion.Euler(0f, 0f, won ? 2.0f : -2.0f);
 
                     UITextGradient grad = endTitleText.GetComponent<UITextGradient>();
                     if (grad == null) grad = endTitleText.gameObject.AddComponent<UITextGradient>();
                     if (won)
                     {
-                        grad.topColor = new Color32(255, 242, 117, 255);    // bright sunlit gold
-                        grad.bottomColor = new Color32(44, 230, 255, 255);  // vibrant hydro cyan
+                        grad.topColor = new Color32(255, 246, 170, 255);    // bright sunlit gold
+                        grad.bottomColor = new Color32(255, 148, 28, 255);  // warm arcade orange
                     }
                     else
                     {
@@ -410,12 +445,12 @@ namespace CanalKeeper
                     outline.effectColor = won
                         ? new Color(0.03f, 0.07f, 0.18f, 1f)
                         : new Color(0.18f, 0.06f, 0.03f, 1f);
-                    outline.effectDistance = new Vector2(4f, -4f);
+                    outline.effectDistance = new Vector2(4.5f, -4.5f);
 
                     Shadow shadow = endTitleText.GetComponent<Shadow>();
                     if (shadow == null) shadow = endTitleText.gameObject.AddComponent<Shadow>();
-                    shadow.effectColor = new Color(0.02f, 0.04f, 0.10f, 0.88f);
-                    shadow.effectDistance = new Vector2(0f, -7f);
+                    shadow.effectColor = new Color(0.02f, 0.04f, 0.10f, 0.90f);
+                    shadow.effectDistance = new Vector2(0f, -8f);
 
                     UIMenuPolishAnimator anim = endTitleText.GetComponent<UIMenuPolishAnimator>();
                     if (anim == null) anim = endTitleText.gameObject.AddComponent<UIMenuPolishAnimator>();
@@ -423,6 +458,29 @@ namespace CanalKeeper
                     anim.speed = won ? 2.6f : 3.2f;
                     anim.amplitude = 0.08f;
                 }
+
+                // Update 3 big shiny gold stars based on performance
+                if (endStarIcons != null && endStarIcons.Length > 0)
+                {
+                    int earnedStars = 0;
+                    if (won)
+                    {
+                        earnedStars = gm.CurrentWaterQuality >= 80f ? 3 : (gm.CurrentWaterQuality >= 65f ? 2 : 1);
+                    }
+                    for (int s = 0; s < endStarIcons.Length; s++)
+                    {
+                        if (endStarIcons[s] == null) continue;
+                        bool filled = s < earnedStars;
+                        endStarIcons[s].color = filled
+                            ? new Color(1.0f, 0.90f, 0.25f, 1f)
+                            : new Color(0.18f, 0.24f, 0.34f, 0.55f);
+                        if (endStarIcons[s].TryGetComponent<UIMenuPolishAnimator>(out var starAnim))
+                        {
+                            starAnim.enabled = filled;
+                        }
+                    }
+                }
+
                 if (endSummaryText != null)
                 {
                     endSummaryText.text = won
@@ -431,7 +489,7 @@ namespace CanalKeeper
                 }
                 if (watchAdButton != null) watchAdButton.interactable = !gm.HasDoubledLastRun;
                 if (watchAdButtonText != null)
-                    watchAdButtonText.text = gm.HasDoubledLastRun ? "2X REWARD CLAIMED!" : "WATCH AD FOR 2X COINS (3s)";
+                    watchAdButtonText.text = gm.HasDoubledLastRun ? "2X REWARD CLAIMED!" : "▶ WATCH AD FOR 2X COINS (+3s)";
                 if (nextLevelButton != null)
                     nextLevelButton.gameObject.SetActive(won && (gm.CurrentLevelIndex + 1) < gm.stages.Length);
             }

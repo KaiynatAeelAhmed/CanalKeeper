@@ -129,7 +129,7 @@ public static class CanalKeeperProjectBuilder
                 || FindChildRecursive(ui.mainMenuPanel.transform, "CanalKeeperLogo") == null))
             return true;
 
-        if (ui != null && ui.levelSelectCoinsText == null)
+        if (ui != null && (ui.levelSelectCoinsText == null || ui.endStarIcons == null || ui.endStarIcons.Length < 3))
             return true;
 
         return false;
@@ -3102,30 +3102,10 @@ public static class CanalKeeperProjectBuilder
             StyleButtonKenney(ui.creditsPanel.transform, "CreditsBackBtn", sprGreen, Color.white, 34);
         }
 
-        // 8. Victory / GameOver (EndRunPanel) & Mock Ad Panel Makeover
+        // 8. Victory / GameOver (EndRunPanel) Premium Overhaul & Mock Ad Panel Makeover
         if (ui.endRunPanel != null)
         {
-            StylePanelBackdrop(ui.endRunPanel, new Color(0.04f, 0.08f, 0.15f, 0.92f));
-            SetChildRect(ui.endRunPanel.transform, "EndTitle", new Vector2(0.5f, 0.81f), new Vector2(0.5f, 0.81f), Vector2.zero, new Vector2(880f, 175f));
-            StyleChildText(ui.endRunPanel.transform, "EndTitle", 58, Color.white, true);
-            Transform endTitleTr = ui.endRunPanel.transform.Find("EndTitle");
-            if (endTitleTr != null && endTitleTr.TryGetComponent<Text>(out Text endTitle))
-            {
-                endTitle.resizeTextForBestFit = true;
-                endTitle.resizeTextMinSize = 36;
-                endTitle.resizeTextMaxSize = 62;
-                endTitle.lineSpacing = 1.12f;
-                endTitle.raycastTarget = false;
-                GetOrAddComponent<UITextGradient>(endTitle.gameObject);
-                GetOrAddComponent<UIMenuPolishAnimator>(endTitle.gameObject);
-            }
-
-            SetChildRect(ui.endRunPanel.transform, "EndSummary", new Vector2(0.5f, 0.62f), new Vector2(0.5f, 0.62f), Vector2.zero, new Vector2(820f, 185f));
-            StyleChildText(ui.endRunPanel.transform, "EndSummary", 32, Color.white, true);
-            StyleButtonKenney(ui.endRunPanel.transform, "WatchAdBtn", sprYellow, Color.white, 28);
-            StyleButtonKenney(ui.endRunPanel.transform, "NextLevelBtn", sprGreen, Color.white, 32);
-            StyleButtonKenney(ui.endRunPanel.transform, "RetryEndBtn", sprBlue, Color.white, 32);
-            StyleButtonKenney(ui.endRunPanel.transform, "ShopEndBtn", sprYellow, Color.white, 32);
+            RedesignPremiumEndRunPanel(ui, font, sprBlue, sprGreen, sprYellow, sprGreyFlat, sprGreyDepth, sprBorder);
         }
 
         if (ui.mockAdPanel != null)
@@ -3142,6 +3122,19 @@ public static class CanalKeeperProjectBuilder
             }
             EditorUtility.SetDirty(btn.gameObject);
         }
+
+        // 10. Enforce Exclusive Panel Visibility in Edit Mode (Zero ghost overlapping text!)
+        if (ui.splashPanel != null) ui.splashPanel.SetActive(false);
+        if (ui.mainMenuPanel != null) ui.mainMenuPanel.SetActive(true);
+        if (ui.levelSelectPanel != null) ui.levelSelectPanel.SetActive(false);
+        if (ui.gameplayHudPanel != null) ui.gameplayHudPanel.SetActive(false);
+        if (ui.pausePanel != null) ui.pausePanel.SetActive(false);
+        if (ui.endRunPanel != null) ui.endRunPanel.SetActive(false);
+        if (ui.shopPanel != null) ui.shopPanel.SetActive(false);
+        if (ui.settingsPanel != null) ui.settingsPanel.SetActive(false);
+        if (ui.creditsPanel != null) ui.creditsPanel.SetActive(false);
+        if (ui.mockAdPanel != null) ui.mockAdPanel.SetActive(false);
+        if (ui.offlineBannerPanel != null) ui.offlineBannerPanel.SetActive(false);
     }
 
     private static Text CreateOrUpdateDailyBadge(
@@ -4020,6 +4013,215 @@ public static class CanalKeeperProjectBuilder
         T comp = go.GetComponent<T>();
         if (comp == null) comp = go.AddComponent<T>();
         return comp;
+    }
+
+    private static void RedesignPremiumEndRunPanel(
+        UIManager ui,
+        Font font,
+        Sprite sprBlue,
+        Sprite sprGreen,
+        Sprite sprYellow,
+        Sprite sprGreyFlat,
+        Sprite sprGreyDepth,
+        Sprite sprBorder)
+    {
+        Transform panel = ui.endRunPanel.transform;
+        StylePanelBackdrop(ui.endRunPanel, new Color(0.02f, 0.05f, 0.12f, 0.62f));
+
+        Sprite sprStar = LoadOrConfigureSlicedSprite(KenneyStarPath, Vector4.zero);
+        Sprite sprGreyGloss = LoadOrConfigureSlicedSprite(KenneyGreyGlossPath, new Vector4(24, 28, 24, 28));
+
+        // Preserve existing EndRunPanel elements before rebuilding the curved card
+        Transform titleTr = FindChildRecursive(panel, "EndTitle");
+        Transform summaryTr = FindChildRecursive(panel, "EndSummary");
+        Transform adTr = FindChildRecursive(panel, "WatchAdBtn");
+        Transform nextTr = FindChildRecursive(panel, "NextLevelBtn");
+        Transform retryTr = FindChildRecursive(panel, "RetryEndBtn");
+        Transform shopTr = FindChildRecursive(panel, "ShopEndBtn");
+        Transform menuTr = FindChildRecursive(panel, "EndMainMenuBtn");
+
+        if (titleTr != null) titleTr.SetParent(panel, false);
+        if (summaryTr != null) summaryTr.SetParent(panel, false);
+        if (adTr != null) adTr.SetParent(panel, false);
+        if (nextTr != null) nextTr.SetParent(panel, false);
+        if (retryTr != null) retryTr.SetParent(panel, false);
+        if (shopTr != null) shopTr.SetParent(panel, false);
+        if (menuTr != null) menuTr.SetParent(panel, false);
+
+        Transform oldCard = panel.Find("EndRunCard");
+        if (oldCard != null) Object.DestroyImmediate(oldCard.gameObject);
+
+        // 1. Curved Translucent Dark Navy Container Card with Golden Inner Border
+        GameObject cardObj = new GameObject("EndRunCard");
+        cardObj.transform.SetParent(panel, false);
+        Image cardImg = cardObj.AddComponent<Image>();
+        SetRect(cardImg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(860f, 1180f));
+        ApplySlicedSprite(cardImg, sprGreyDepth ?? sprGreyFlat, new Color(0.06f, 0.11f, 0.21f, 0.93f));
+
+        GameObject borderObj = new GameObject("EndRunGoldBorder");
+        borderObj.transform.SetParent(cardObj.transform, false);
+        Image borderImg = borderObj.AddComponent<Image>();
+        StretchFull(borderImg.rectTransform);
+        ApplySlicedSprite(borderImg, sprBorder ?? sprGreyFlat, new Color(1.0f, 0.82f, 0.26f, 0.90f));
+        borderImg.raycastTarget = false;
+
+        // Vertical Layout container inside card (guarantees zero overlap!)
+        GameObject contentObj = new GameObject("EndRunContent");
+        contentObj.transform.SetParent(cardObj.transform, false);
+        RectTransform cRt = contentObj.AddComponent<RectTransform>();
+        StretchFull(cRt);
+        cRt.offsetMin = new Vector2(56f, 44f);
+        cRt.offsetMax = new Vector2(-56f, -44f);
+
+        VerticalLayoutGroup vlg = contentObj.AddComponent<VerticalLayoutGroup>();
+        vlg.spacing = 22f;
+        vlg.childAlignment = TextAnchor.UpperCenter;
+        vlg.childControlWidth = true;
+        vlg.childControlHeight = false;
+        vlg.childForceExpandWidth = true;
+        vlg.childForceExpandHeight = false;
+
+        // 2. Funky Multi-Layered Arcade Header Title
+        if (titleTr != null)
+        {
+            titleTr.SetParent(contentObj.transform, false);
+            LayoutElement le = GetOrAddComponent<LayoutElement>(titleTr.gameObject);
+            le.preferredHeight = 160f;
+            if (titleTr.TryGetComponent<Text>(out Text endTitle))
+            {
+                endTitle.font = font;
+                endTitle.fontSize = 58;
+                endTitle.fontStyle = FontStyle.Bold;
+                endTitle.color = Color.white;
+                endTitle.alignment = TextAnchor.MiddleCenter;
+                endTitle.resizeTextForBestFit = true;
+                endTitle.resizeTextMinSize = 36;
+                endTitle.resizeTextMaxSize = 62;
+                endTitle.lineSpacing = 1.12f;
+                endTitle.raycastTarget = false;
+                GetOrAddComponent<UITextGradient>(endTitle.gameObject);
+                GetOrAddComponent<UIMenuPolishAnimator>(endTitle.gameObject);
+                ApplyTextOutlineAndShadow(endTitle.gameObject, new Color(0.03f, 0.07f, 0.18f, 1f), new Color(0.02f, 0.04f, 0.10f, 0.90f));
+                ui.endTitleText = endTitle;
+            }
+        }
+
+        // 3. 3 Big Shiny Gold Stars below Header
+        GameObject starsRow = new GameObject("EndStarsRow");
+        starsRow.transform.SetParent(contentObj.transform, false);
+        RectTransform srRt = starsRow.AddComponent<RectTransform>();
+        srRt.sizeDelta = new Vector2(440f, 120f);
+        LayoutElement srLe = starsRow.AddComponent<LayoutElement>();
+        srLe.preferredHeight = 120f;
+
+        ui.endStarIcons = new Image[3];
+        float[] starXs = { -135f, 0f, 135f };
+        float[] starYs = { -8f, 10f, -8f };
+        float[] starSizes = { 96f, 114f, 96f };
+        for (int i = 0; i < 3; i++)
+        {
+            GameObject starObj = new GameObject($"Star_{i + 1}");
+            starObj.transform.SetParent(starsRow.transform, false);
+            Image sImg = starObj.AddComponent<Image>();
+            SetRect(sImg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(starXs[i], starYs[i]), new Vector2(starSizes[i], starSizes[i]));
+            if (sprStar != null) sImg.sprite = sprStar;
+            sImg.color = new Color(1.0f, 0.90f, 0.25f, 1f);
+            sImg.raycastTarget = false;
+
+            UIMenuPolishAnimator sAnim = starObj.AddComponent<UIMenuPolishAnimator>();
+            sAnim.motionType = UIPolishMotionType.TwinkleSparkle;
+            sAnim.speed = 2.4f;
+            sAnim.amplitude = 0.10f;
+            sAnim.phaseOffset = i * 0.9f;
+            ui.endStarIcons[i] = sImg;
+        }
+
+        // 4. Clean Soft Cream Summary Pill
+        GameObject summaryPill = new GameObject("EndSummaryPill");
+        summaryPill.transform.SetParent(contentObj.transform, false);
+        Image spImg = summaryPill.AddComponent<Image>();
+        ApplySlicedSprite(spImg, sprGreyFlat, new Color(0.04f, 0.08f, 0.15f, 0.72f));
+        spImg.raycastTarget = false;
+        LayoutElement spLe = summaryPill.AddComponent<LayoutElement>();
+        spLe.preferredHeight = 180f;
+
+        if (summaryTr != null)
+        {
+            summaryTr.SetParent(summaryPill.transform, false);
+            if (summaryTr.TryGetComponent<Text>(out Text sumTxt))
+            {
+                sumTxt.font = font;
+                sumTxt.fontSize = 31;
+                sumTxt.fontStyle = FontStyle.Bold;
+                sumTxt.color = new Color(0.98f, 0.96f, 0.88f, 1f);
+                sumTxt.alignment = TextAnchor.MiddleCenter;
+                sumTxt.lineSpacing = 1.25f;
+                sumTxt.raycastTarget = false;
+                StretchFull(sumTxt.rectTransform);
+                sumTxt.rectTransform.offsetMin = new Vector2(20f, 12f);
+                sumTxt.rectTransform.offsetMax = new Vector2(-20f, -12f);
+                ApplyTextOutlineAndShadow(sumTxt.gameObject, new Color(0.03f, 0.06f, 0.12f, 0.92f), new Color(0f, 0f, 0f, 0.72f));
+                ui.endSummaryText = sumTxt;
+            }
+        }
+
+        // 5. Golden Rounded "▶ WATCH AD FOR 2X COINS (+3s)" Button
+        if (adTr != null)
+        {
+            adTr.SetParent(contentObj.transform, false);
+            LayoutElement adLe = GetOrAddComponent<LayoutElement>(adTr.gameObject);
+            adLe.preferredHeight = 94f;
+            Text adTxt = adTr.GetComponentInChildren<Text>(true);
+            if (adTxt != null) adTxt.text = "▶ WATCH AD FOR 2X COINS (+3s)";
+            StyleButtonKenney(contentObj.transform, "WatchAdBtn", sprYellow, new Color(1.0f, 0.78f, 0.16f, 1f), 28);
+            Shadow adSh = GetOrAddComponent<Shadow>(adTr.gameObject);
+            adSh.effectColor = new Color(0.18f, 0.09f, 0f, 0.70f);
+            adSh.effectDistance = new Vector2(0f, -6f);
+        }
+
+        // 6. Big Green Primary "NEXT LEVEL" Button
+        if (nextTr != null)
+        {
+            nextTr.SetParent(contentObj.transform, false);
+            LayoutElement nxLe = GetOrAddComponent<LayoutElement>(nextTr.gameObject);
+            nxLe.preferredHeight = 104f;
+            Text nxTxt = nextTr.GetComponentInChildren<Text>(true);
+            if (nxTxt != null) nxTxt.text = "NEXT LEVEL";
+            StyleButtonKenney(contentObj.transform, "NextLevelBtn", sprGreen, Color.white, 36);
+            Shadow nxSh = GetOrAddComponent<Shadow>(nextTr.gameObject);
+            nxSh.effectColor = new Color(0.02f, 0.12f, 0.05f, 0.72f);
+            nxSh.effectDistance = new Vector2(0f, -7f);
+        }
+
+        // 7. Bottom Action Row: RETRY (Blue) | SHOP (Warm Orange/Yellow)
+        GameObject actionRow = CreateButtonRow(contentObj.transform, "EndActionRow", 88f, 22f);
+        if (retryTr != null)
+        {
+            retryTr.SetParent(actionRow.transform, false);
+            Text rTxt = retryTr.GetComponentInChildren<Text>(true);
+            if (rTxt != null) rTxt.text = "RETRY";
+            StyleButtonKenney(actionRow.transform, "RetryEndBtn", sprBlue, Color.white, 30);
+        }
+        if (shopTr != null)
+        {
+            shopTr.SetParent(actionRow.transform, false);
+            Text sTxt = shopTr.GetComponentInChildren<Text>(true);
+            if (sTxt != null) sTxt.text = "SHOP";
+            StyleButtonKenney(actionRow.transform, "ShopEndBtn", sprYellow, new Color(1.0f, 0.70f, 0.18f, 1f), 30);
+        }
+
+        // 8. Centered Bottom "MAIN MENU" Button (Slate Grey / Purple)
+        Button endMenuBtn = menuTr != null
+            ? menuTr.GetComponent<Button>()
+            : CreateButton(contentObj.transform, "EndMainMenuBtn", "MAIN MENU", font, 28, Color.white, Color.white);
+        endMenuBtn.transform.SetParent(contentObj.transform, false);
+        LayoutElement emLe = GetOrAddComponent<LayoutElement>(endMenuBtn.gameObject);
+        emLe.preferredHeight = 82f;
+        Text emTxt = endMenuBtn.GetComponentInChildren<Text>(true);
+        if (emTxt != null) emTxt.text = "MAIN MENU";
+        endMenuBtn.onClick.RemoveAllListeners();
+        endMenuBtn.onClick.AddListener(ui.OnClickOpenMenu);
+        StyleButtonKenney(contentObj.transform, "EndMainMenuBtn", sprGreyGloss ?? sprGreyDepth, new Color(0.60f, 0.52f, 0.84f, 1f), 28);
     }
 
     private static T CreateOrLoadAsset<T>(string path) where T : ScriptableObject
