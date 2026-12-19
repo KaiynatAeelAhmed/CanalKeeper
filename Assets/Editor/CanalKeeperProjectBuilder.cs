@@ -3106,7 +3106,21 @@ public static class CanalKeeperProjectBuilder
         if (ui.endRunPanel != null)
         {
             StylePanelBackdrop(ui.endRunPanel, new Color(0.04f, 0.08f, 0.15f, 0.92f));
-            StyleChildText(ui.endRunPanel.transform, "EndTitle", 56, Color.white, true);
+            SetChildRect(ui.endRunPanel.transform, "EndTitle", new Vector2(0.5f, 0.81f), new Vector2(0.5f, 0.81f), Vector2.zero, new Vector2(880f, 175f));
+            StyleChildText(ui.endRunPanel.transform, "EndTitle", 58, Color.white, true);
+            Transform endTitleTr = ui.endRunPanel.transform.Find("EndTitle");
+            if (endTitleTr != null && endTitleTr.TryGetComponent<Text>(out Text endTitle))
+            {
+                endTitle.resizeTextForBestFit = true;
+                endTitle.resizeTextMinSize = 36;
+                endTitle.resizeTextMaxSize = 62;
+                endTitle.lineSpacing = 1.12f;
+                endTitle.raycastTarget = false;
+                GetOrAddComponent<UITextGradient>(endTitle.gameObject);
+                GetOrAddComponent<UIMenuPolishAnimator>(endTitle.gameObject);
+            }
+
+            SetChildRect(ui.endRunPanel.transform, "EndSummary", new Vector2(0.5f, 0.62f), new Vector2(0.5f, 0.62f), Vector2.zero, new Vector2(820f, 185f));
             StyleChildText(ui.endRunPanel.transform, "EndSummary", 32, Color.white, true);
             StyleButtonKenney(ui.endRunPanel.transform, "WatchAdBtn", sprYellow, Color.white, 28);
             StyleButtonKenney(ui.endRunPanel.transform, "NextLevelBtn", sprGreen, Color.white, 32);
@@ -3631,6 +3645,7 @@ public static class CanalKeeperProjectBuilder
 
             Text modalHeader = CreateText(modalCard.transform, "OfflineHeader", "WELCOME BACK!", font, 38, new Color(1.0f, 0.88f, 0.30f));
             modalHeader.fontStyle = FontStyle.Bold;
+            modalHeader.raycastTarget = false;
             SetRect(modalHeader.rectTransform, new Vector2(0.5f, 0.82f), new Vector2(0.5f, 0.82f), Vector2.zero, new Vector2(640f, 54f));
             ApplyTextOutlineAndShadow(modalHeader.gameObject, new Color(0.03f, 0.06f, 0.12f, 0.95f), new Color(0f, 0f, 0f, 0.7f));
 
@@ -3644,6 +3659,7 @@ public static class CanalKeeperProjectBuilder
                     offTxt.fontStyle = FontStyle.Bold;
                     offTxt.color = Color.white;
                     offTxt.alignment = TextAnchor.MiddleCenter;
+                    offTxt.raycastTarget = false;
                     SetRect(offTxt.rectTransform, new Vector2(0.5f, 0.52f), new Vector2(0.5f, 0.52f), Vector2.zero, new Vector2(640f, 88f));
                     ApplyTextOutlineAndShadow(offTxt.gameObject, new Color(0.03f, 0.06f, 0.12f, 0.9f), new Color(0f, 0f, 0f, 0.65f));
                 }
@@ -3652,12 +3668,22 @@ public static class CanalKeeperProjectBuilder
             if (offOkTr != null)
             {
                 offOkTr.SetParent(modalCard.transform, false);
+                offOkTr.SetAsLastSibling();
                 SetRect(offOkTr.GetComponent<RectTransform>(), new Vector2(0.5f, 0.20f), new Vector2(0.5f, 0.20f), Vector2.zero, new Vector2(280f, 78f));
                 Text okTxt = offOkTr.GetComponentInChildren<Text>(true);
-                if (okTxt != null) okTxt.text = "COLLECT!";
+                if (okTxt != null)
+                {
+                    okTxt.text = "COLLECT!";
+                    okTxt.raycastTarget = false;
+                }
                 StyleButtonKenney(modalCard.transform, "OffOk", sprGreen, Color.white, 30);
+                if (offOkTr.TryGetComponent<Image>(out Image okImg))
+                {
+                    okImg.raycastTarget = true;
+                }
                 if (offOkTr.TryGetComponent<Button>(out Button okBtn))
                 {
+                    okBtn.interactable = true;
                     okBtn.onClick.RemoveAllListeners();
                     okBtn.onClick.AddListener(ui.OnClickDismissOffline);
                 }

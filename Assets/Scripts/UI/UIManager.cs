@@ -376,13 +376,52 @@ namespace CanalKeeper
                 }
             }
 
+            if (offlineBannerPanel != null && gm.PendingOfflineCoins <= 0)
+            {
+                offlineBannerPanel.SetActive(false);
+            }
+
             if (gm.CurrentState == GameState.Won || gm.CurrentState == GameState.Lost)
             {
                 bool won = gm.CurrentState == GameState.Won;
                 if (endTitleText != null)
                 {
-                    endTitleText.text = won ? "STAGE COMPLETE!" : "CANAL POLLUTED!";
-                    endTitleText.color = won ? new Color(0.2f, 0.9f, 0.35f) : new Color(1f, 0.35f, 0.35f);
+                    endTitleText.text = won ? "DAM GOOD JOB!\nSTAGE CLEARED!" : "OH NO!\nDRIED OUT!";
+                    endTitleText.color = Color.white;
+                    endTitleText.fontStyle = FontStyle.Bold;
+                    endTitleText.rectTransform.localRotation = Quaternion.Euler(0f, 0f, won ? 2.2f : -2.2f);
+
+                    UITextGradient grad = endTitleText.GetComponent<UITextGradient>();
+                    if (grad == null) grad = endTitleText.gameObject.AddComponent<UITextGradient>();
+                    if (won)
+                    {
+                        grad.topColor = new Color32(255, 242, 117, 255);    // bright sunlit gold
+                        grad.bottomColor = new Color32(44, 230, 255, 255);  // vibrant hydro cyan
+                    }
+                    else
+                    {
+                        grad.topColor = new Color32(255, 226, 89, 255);     // warm bright yellow
+                        grad.bottomColor = new Color32(255, 87, 51, 255);   // warm coral-orange
+                    }
+                    endTitleText.SetVerticesDirty();
+
+                    Outline outline = endTitleText.GetComponent<Outline>();
+                    if (outline == null) outline = endTitleText.gameObject.AddComponent<Outline>();
+                    outline.effectColor = won
+                        ? new Color(0.03f, 0.07f, 0.18f, 1f)
+                        : new Color(0.18f, 0.06f, 0.03f, 1f);
+                    outline.effectDistance = new Vector2(4f, -4f);
+
+                    Shadow shadow = endTitleText.GetComponent<Shadow>();
+                    if (shadow == null) shadow = endTitleText.gameObject.AddComponent<Shadow>();
+                    shadow.effectColor = new Color(0.02f, 0.04f, 0.10f, 0.88f);
+                    shadow.effectDistance = new Vector2(0f, -7f);
+
+                    UIMenuPolishAnimator anim = endTitleText.GetComponent<UIMenuPolishAnimator>();
+                    if (anim == null) anim = endTitleText.gameObject.AddComponent<UIMenuPolishAnimator>();
+                    anim.motionType = won ? UIPolishMotionType.VictoryPop : UIPolishMotionType.WobbleShake;
+                    anim.speed = won ? 2.6f : 3.2f;
+                    anim.amplitude = 0.08f;
                 }
                 if (endSummaryText != null)
                 {
@@ -424,7 +463,13 @@ namespace CanalKeeper
         public void OnClickRetry() => GameManager.Instance.StartLevel(GameManager.Instance.CurrentLevelIndex);
         public void OnClickNextLevel() => GameManager.Instance.StartLevel(GameManager.Instance.CurrentLevelIndex + 1);
         public void OnClickToggleDam() => GameManager.Instance.ToggleDam();
-        public void OnClickDismissOffline() => GameManager.Instance.ClearOfflineNotice();
+        public void OnClickDismissOffline()
+        {
+            if (GameManager.Instance != null) GameManager.Instance.ClearOfflineNotice();
+            if (offlineBannerPanel != null) offlineBannerPanel.SetActive(false);
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayCoin();
+            RefreshAllUI();
+        }
 
         public void OnClickSelectLevel(int idx) => GameManager.Instance.StartLevel(idx);
         public void OnClickBuyUpgrade(int typeIndex) => GameManager.Instance.TryBuyMetaUpgrade((UpgradeType)typeIndex);

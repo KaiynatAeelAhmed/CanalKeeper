@@ -9,12 +9,14 @@ namespace CanalKeeper
         [SerializeField] private AudioSource bgmSource;
         [SerializeField] private AudioSource sfxSource;
 
+        [Header("Victory & Game Over Clips (Assign Custom or Use Procedural Defaults)")]
+        public AudioClip levelCompletedClip;
+        public AudioClip gameOverClip;
+
         private AudioClip coinClip;
         private AudioClip buildClip;
         private AudioClip upgradeClip;
         private AudioClip damClip;
-        private AudioClip winClip;
-        private AudioClip failClip;
 
         private void Awake()
         {
@@ -37,8 +39,9 @@ namespace CanalKeeper
             buildClip = Resources.Load<AudioClip>("sfx_build");
             upgradeClip = Resources.Load<AudioClip>("sfx_upgrade");
             damClip = Resources.Load<AudioClip>("sfx_dam");
-            winClip = Resources.Load<AudioClip>("sfx_win");
-            failClip = Resources.Load<AudioClip>("sfx_fail");
+
+            if (levelCompletedClip == null) levelCompletedClip = GenerateLevelCompletedFanfare();
+            if (gameOverClip == null) gameOverClip = GenerateGameOverSplash();
 
             AudioClip cozyAmbience = GenerateCozyRiversideLoop();
             if (cozyAmbience != null)
@@ -163,11 +166,98 @@ namespace CanalKeeper
             SaveSystem.Save();
         }
 
-        public void PlayCoin() { if (coinClip != null) sfxSource.PlayOneShot(coinClip, 0.45f); }
-        public void PlayBuild() { if (buildClip != null) sfxSource.PlayOneShot(buildClip, 0.85f); }
-        public void PlayUpgrade() { if (upgradeClip != null) sfxSource.PlayOneShot(upgradeClip, 0.85f); }
-        public void PlayDamToggle() { if (damClip != null) sfxSource.PlayOneShot(damClip, 0.9f); }
-        public void PlayWin() { if (winClip != null) sfxSource.PlayOneShot(winClip, 0.95f); }
-        public void PlayFail() { if (failClip != null) sfxSource.PlayOneShot(failClip, 0.95f); }
+        public void PlayCoin() { if (coinClip != null && sfxSource != null && !sfxSource.mute) sfxSource.PlayOneShot(coinClip, 0.45f); }
+        public void PlayBuild() { if (buildClip != null && sfxSource != null && !sfxSource.mute) sfxSource.PlayOneShot(buildClip, 0.85f); }
+        public void PlayUpgrade() { if (upgradeClip != null && sfxSource != null && !sfxSource.mute) sfxSource.PlayOneShot(upgradeClip, 0.85f); }
+        public void PlayDamToggle() { if (damClip != null && sfxSource != null && !sfxSource.mute) sfxSource.PlayOneShot(damClip, 0.9f); }
+        public void PlayWin() { if (levelCompletedClip != null && sfxSource != null && !sfxSource.mute) sfxSource.PlayOneShot(levelCompletedClip, 0.95f); }
+        public void PlayFail() { if (gameOverClip != null && sfxSource != null && !sfxSource.mute) sfxSource.PlayOneShot(gameOverClip, 0.95f); }
+
+        /// <summary>
+        /// Upbeat celebratory hydro/water chime fanfare (C5-E5-G5-C6 arpeggio + sparkle).
+        /// </summary>
+        private AudioClip GenerateLevelCompletedFanfare()
+        {
+            const int sampleRate = 44100;
+            const float duration = 1.45f;
+            int totalSamples = Mathf.RoundToInt(sampleRate * duration);
+            float[] data = new float[totalSamples];
+
+            float[] noteTimes = { 0.00f, 0.12f, 0.24f, 0.38f, 0.56f };
+            float[] noteFreqs = { 523.25f, 659.25f, 783.99f, 1046.50f, 1318.51f };
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / sampleRate;
+                float sum = 0f;
+                for (int n = 0; n < noteTimes.Length; n++)
+                {
+                    float dt = t - noteTimes[n];
+                    if (dt >= 0f)
+                    {
+                        float attack = Mathf.Clamp01(dt / 0.01f);
+                        float decay = Mathf.Exp(-dt * (n >= 3 ? 2.8f : 5.2f));
+                        float chime = Mathf.Sin(2f * Mathf.PI * noteFreqs[n] * dt) * 0.65f
+                                    + Mathf.Sin(2f * Mathf.PI * noteFreqs[n] * 2f * dt) * 0.25f
+                                    + Mathf.Sin(2f * Mathf.PI * noteFreqs[n] * 3f * dt) * 0.10f;
+                        sum += chime * attack * decay * 0.34f;
+                    }
+                }
+                data[i] = Mathf.Clamp(sum, -0.92f, 0.92f);
+            }
+
+            AudioClip clip = AudioClip.Create("SFX_LevelCompleted_Fanfare", totalSamples, 1, sampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// Playful descending splash-down / water-fail sound.
+        /// </summary>
+        private AudioClip GenerateGameOverSplash()
+        {
+            const int sampleRate = 44100;
+            const float duration = 1.15f;
+            int totalSamples = Mathf.RoundToInt(sampleRate * duration);
+            float[] data = new float[totalSamples];
+
+            float[] noteTimes = { 0.00f, 0.18f, 0.36f, 0.55f };
+            float[] noteFreqs = { 392.00f, 329.63f, 261.63f, 196.00f };
+            uint rng = 987654u;
+            float lp = 0f;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float t = (float)i / sampleRate;
+                float sum = 0f;
+                for (int n = 0; n < noteTimes.Length; n++)
+                {
+                    float dt = t - noteTimes[n];
+                    if (dt >= 0f)
+                    {
+                        float attack = Mathf.Clamp01(dt / 0.012f);
+                        float decay = Mathf.Exp(-dt * 4.5f);
+                        float bend = 1f - Mathf.Clamp01(dt * 0.18f);
+                        sum += Mathf.Sin(2f * Mathf.PI * noteFreqs[n] * bend * dt) * attack * decay * 0.32f;
+                    }
+                }
+
+                // Soft playful splash-down burst around 0.55s
+                if (t > 0.50f)
+                {
+                    rng = rng * 1664525u + 1013904223u;
+                    float white = ((rng & 0xFFFF) / 32768f) - 1f;
+                    lp += 0.12f * (white - lp);
+                    float splashEnv = Mathf.Exp(-(t - 0.50f) * 6.5f);
+                    sum += lp * splashEnv * 0.45f;
+                }
+
+                data[i] = Mathf.Clamp(sum, -0.92f, 0.92f);
+            }
+
+            AudioClip clip = AudioClip.Create("SFX_GameOver_SplashDown", totalSamples, 1, sampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
     }
 }
