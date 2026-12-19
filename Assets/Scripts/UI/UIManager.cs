@@ -36,6 +36,7 @@ namespace CanalKeeper
         [Header("Meta Currency & Daily Challenge Labels")]
         public Text menuCoinsText;
         public Text shopCoinsText;
+        public Text levelSelectCoinsText;
         public Text offlineBannerText;
         public Text menuDailyChallengeText;
         public Text hudDailyChallengeText;
@@ -67,17 +68,31 @@ namespace CanalKeeper
 
         private void OnEnable()
         {
-            WireButton("MainMenuPanel/PlayBtn", OnClickQuickPlay);
+            WireButton("MainMenuPanel/PlayBtn", OnClickOpenLevelSelect);
             WireButton("MainMenuPanel/LevelsBtn", OnClickOpenLevelSelect);
             WireButton("MainMenuPanel/ShopBtn", OnClickOpenShop);
+            WireButton("MainMenuPanel/DailyBtn", OnClickDailyChallenge);
             WireButton("MainMenuPanel/SettingsBtn", OnClickOpenSettings);
             WireButton("MainMenuPanel/CreditsBtn", OnClickOpenCredits);
             WireButton("MainMenuPanel/OfflineBanner/OffOk", OnClickDismissOffline);
 
-            for (int i = 0; i < 10; i++)
+            if (levelButtons != null && levelButtons.Length > 0)
             {
-                int idx = i;
-                WireButton($"LevelSelectPanel/StageBtn_{i + 1}", () => OnClickSelectLevel(idx));
+                for (int i = 0; i < levelButtons.Length; i++)
+                {
+                    if (levelButtons[i] == null) continue;
+                    int idx = i;
+                    levelButtons[i].onClick.RemoveAllListeners();
+                    levelButtons[i].onClick.AddListener(() => OnClickSelectLevel(idx));
+                }
+            }
+            else
+            {
+                for (int i = 0; i < 10; i++)
+                {
+                    int idx = i;
+                    WireButton($"LevelSelectPanel/StageBtn_{i + 1}", () => OnClickSelectLevel(idx));
+                }
             }
             WireButton("LevelSelectPanel/LvlBackBtn", OnClickOpenMenu);
 
@@ -267,9 +282,10 @@ namespace CanalKeeper
             if (GameManager.Instance == null) return;
             GameManager gm = GameManager.Instance;
 
-            string coinsFormatted = $"Coins: {NumberFormatter.Format(SaveSystem.Data.metaCoins)}";
-            if (menuCoinsText != null) menuCoinsText.text = coinsFormatted;
-            if (shopCoinsText != null) shopCoinsText.text = coinsFormatted;
+            string coinsUpper = $"COINS: {NumberFormatter.Format(SaveSystem.Data.metaCoins)}";
+            if (menuCoinsText != null) menuCoinsText.text = coinsUpper;
+            if (levelSelectCoinsText != null) levelSelectCoinsText.text = coinsUpper;
+            if (shopCoinsText != null) shopCoinsText.text = $"Coins: {NumberFormatter.Format(SaveSystem.Data.metaCoins)}";
             RefreshDailyChallengeBadges();
 
             LevelStageData stage = gm.GetCurrentStage();
@@ -289,16 +305,32 @@ namespace CanalKeeper
             {
                 for (int i = 0; i < levelButtons.Length && i < gm.stages.Length; i++)
                 {
-                    if (levelButtons[i] == null) continue;
+                    Button btn = levelButtons[i];
+                    if (btn == null) continue;
                     bool unlocked = (i + 1) <= SaveSystem.Data.unlockedLevel;
-                    levelButtons[i].interactable = unlocked;
+                    btn.interactable = unlocked;
+
+                    if (btn.TryGetComponent<Image>(out Image cardImg))
+                    {
+                        cardImg.color = unlocked
+                            ? (i >= 8 ? new Color(1.0f, 0.78f, 0.28f, 1f) : new Color(0.28f, 0.72f, 0.98f, 1f))
+                            : new Color(0.18f, 0.24f, 0.34f, 0.90f);
+                    }
+
                     int stars = i < SaveSystem.Data.levelStars.Length ? SaveSystem.Data.levelStars[i] : 0;
-                    string starStr = new string('*', stars) + new string('-', 3 - stars);
+                    string starStr = new string('★', stars) + new string('☆', 3 - stars);
+
                     if (levelButtonLabels != null && i < levelButtonLabels.Length && levelButtonLabels[i] != null)
                     {
+                        string shortTitle = gm.stages[i].stageTitle;
+                        int colonIdx = shortTitle.IndexOf(':');
+                        if (colonIdx >= 0 && colonIdx + 1 < shortTitle.Length)
+                            shortTitle = shortTitle.Substring(colonIdx + 1).Trim();
+
                         levelButtonLabels[i].text = unlocked
-                            ? $"{gm.stages[i].stageTitle}\n[{starStr}] Goal: ${NumberFormatter.Format(gm.stages[i].targetMoney)}"
-                            : $"LOCKED\nLevel {i + 1}";
+                            ? $"{shortTitle}\n${NumberFormatter.Format(gm.stages[i].targetMoney)}\n{starStr}"
+                            : $"LOCKED\nLevel {i + 1}\n☆☆☆";
+                        levelButtonLabels[i].color = unlocked ? Color.white : new Color(0.65f, 0.72f, 0.82f, 0.85f);
                     }
                 }
             }
@@ -357,6 +389,15 @@ namespace CanalKeeper
         }
         public void OnClickOpenLevelSelect() => GameManager.Instance.SetState(GameState.LevelSelect);
         public void OnClickOpenShop() => GameManager.Instance.SetState(GameState.Shop);
+        public void OnClickDailyChallenge()
+        {
+            if (DailyChallengeService.Instance != null)
+            {
+                DailyChallengeService.Instance.RefreshDailyChallenge();
+            }
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayCoin();
+            RefreshDailyChallengeBadges();
+        }
         public void OnClickOpenSettings() => GameManager.Instance.SetState(GameState.Settings);
         public void OnClickOpenCredits() { if (creditsPanel != null) creditsPanel.SetActive(true); }
         public void OnClickCloseCredits() { if (creditsPanel != null) creditsPanel.SetActive(false); }
