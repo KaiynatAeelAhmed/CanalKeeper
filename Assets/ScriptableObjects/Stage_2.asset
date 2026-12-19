@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a12a55482c35eee91c7e65940cf6e38, type: 3}
+  m_Name: Stage_2
+  m_EditorClassIdentifier: Assembly-CSharp::CanalKeeper.LevelStageData
+  levelNumber: 2
+  stageTitle: 'Level 2: Mill Valley'
+  startingMoney: 100
+  targetMoney: 1100
+  qualityDrainRate: 6
+  qualityRecoverRate: 4.5
+  minWinQuality: 50
+  completionBonusCoins: 220
+  riverCleanColor: {r: 0.15, g: 0.65, b: 0.95, a: 1}
+  groundColor: {r: 0.28, g: 0.6, b: 0.38, a: 1}

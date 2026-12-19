@@ -1,0 +1,3467 @@
+using System.IO;
+using System.Linq;
+using Unity.Cinemachine;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using CanalKeeper;
+
+[InitializeOnLoad]
+public static class CanalKeeperProjectBuilder
+{
+    private const string ScenePath = "Assets/Scenes/CanalKeeper_Main.unity";
+    private const string ArtMaterialsDir = "Assets/Art/Materials";
+    private const string UrpAssetPath = "Assets/Art/Materials/CanalKeeper_URPAsset.asset";
+    private const string UrpRendererPath = "Assets/Art/Materials/CanalKeeper_URPAsset_Renderer.asset";
+    private const string VolumeProfilePath = "Assets/Art/Materials/CanalKeeper_GlobalVolumeProfile.asset";
+    private const string WaterShaderName = "CanalKeeper/StylizedCanalWater";
+    private const string WaterMaterialPath = "Assets/Art/Materials/CanalWater_Mat.mat";
+    private const string PreferredSkyboxPath = "Assets/Fantasy Skybox FREE/Panoramics/FS002/FS002_Day.mat";
+    private const string VillageRootName = "Environment_RiversideVillage";
+    private const string NatureFbxDir = "Assets/Art/Models/Nature/FBX (Unity)";
+    private const string NatureTexDir = "Assets/Art/Models/Nature/Textures";
+    private const string BuildingsFbxDir = "Assets/Art/Models/Buildings";
+    private const string BuildingsTexPath = "Assets/Art/Models/Buildings/Textures/colormap.png";
+    private const string VillageBuildingsMatPath = "Assets/Art/Materials/VillageBuildings_URP.mat";
+    private const string KenneyPillSpritePath = "Assets/Art/UI/Grey/Double/button_rectangle_flat.png";
+    private const string KenneyBorderSpritePath = "Assets/Art/UI/Grey/Double/button_rectangle_border.png";
+    private const string KenneyGreyDepthPath = "Assets/Art/UI/Grey/Double/button_rectangle_depth_flat.png";
+    private const string KenneyBlueBtnPath = "Assets/Art/UI/Blue/Double/button_rectangle_depth_gloss.png";
+    private const string KenneyGreenBtnPath = "Assets/Art/UI/Green/Double/button_rectangle_depth_gloss.png";
+    private const string KenneyYellowBtnPath = "Assets/Art/UI/Yellow/Double/button_rectangle_depth_gloss.png";
+    private const string KenneyRedBtnPath = "Assets/Art/UI/Red/Double/button_rectangle_depth_gloss.png";
+    private const string KenneySquareBlueBtnPath = "Assets/Art/UI/Blue/Double/button_square_depth_gloss.png";
+    private const string KenneySliderBgPath = "Assets/Art/UI/Yellow/Double/slide_horizontal_grey.png";
+    private const string KenneySliderFillPath = "Assets/Art/UI/Blue/Double/slide_horizontal_color.png";
+    private const string TopHudBackingName = "TopHudBackingBar";
+    private const float WheelSlotClearRadius = 2.5f;
+
+    private const string LevelsFolder = "Assets/ScriptableObjects/Levels";
+    private const string Level10AssetPath = "Assets/ScriptableObjects/Levels/Level_10.asset";
+    private const string ValveUpgradeAssetPath = "Assets/ScriptableObjects/Upgrade_DamValve.asset";
+    private const string AnimationsFolder = "Assets/Art/Animations";
+    private const string DamGateControllerPath = "Assets/Art/Animations/DamGate.controller";
+
+    static CanalKeeperProjectBuilder()
+    {
+        EditorApplication.delayCall += () =>
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                return;
+
+            if (!File.Exists(ScenePath))
+            {
+                BuildCompleteProject();
+            }
+            else if (!(GraphicsSettings.defaultRenderPipeline is UniversalRenderPipelineAsset)
+                     || !File.Exists(WaterMaterialPath)
+                     || !File.Exists(VolumeProfilePath)
+                     || !File.Exists(VillageBuildingsMatPath)
+                     || !File.Exists(Level10AssetPath)
+                     || !File.Exists(ValveUpgradeAssetPath)
+                     || !File.Exists(DamGateControllerPath)
+                     || NeedsMaterialOrVillageUpgrade())
+            {
+                ApplyURPAndVisualsToScene();
+            }
+        };
+    }
+
+    private static bool NeedsMaterialOrVillageUpgrade()
+    {
+        Material groundMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_Ground.mat");
+        if (groundMat != null && groundMat.shader != null && !groundMat.shader.name.StartsWith("Universal Render Pipeline/"))
+            return true;
+
+        if (GameObject.Find(VillageRootName) == null)
+            return true;
+
+        if (GameObject.Find(TopHudBackingName) == null)
+            return true;
+
+        UIManager ui = Object.FindFirstObjectByType<UIManager>();
+        if (ui != null && (ui.creditsPanel == null || ui.sfxMuteToggle == null || ui.levelButtons == null || ui.levelButtons.Length < 10 || ui.shopBuyButtons == null || ui.shopBuyButtons.Length < 4))
+            return true;
+
+        if (Object.FindFirstObjectByType<RiverDebrisSpawner>() == null)
+            return true;
+
+        if (Object.FindFirstObjectByType<DamGateController>() == null)
+            return true;
+
+        if (Object.FindFirstObjectByType<CinemachineCamera>() == null)
+            return true;
+
+        if (Object.FindFirstObjectByType<DailyChallengeService>() == null)
+            return true;
+
+        if (Object.FindFirstObjectByType<MenuCameraDrift>() == null)
+            return true;
+
+        if (ui != null && (ui.menuDailyChallengeText == null || ui.hudDailyChallengeText == null || ui.splashLoadingSlider == null || ui.splashTitleCard == null))
+            return true;
+
+        return false;
+    }
+
+    [MenuItem("CanalKeeper/Apply URP, Lighting & Stylized Water")]
+    [MenuItem("CanalKeeper/Upgrade Materials & Build Riverside Village")]
+    [MenuItem("CanalKeeper/Polish Wheel Slots, Labels & Top HUD")]
+    [MenuItem("CanalKeeper/Upgrade Content (10 Levels, 4 Upgrades, Credits & Debris)")]
+    [MenuItem("CanalKeeper/Setup Dam Animator, Cinemachine & Settings")]
+    [MenuItem("CanalKeeper/Apply Daily Challenge & Cozy Kenney UI Makeover")]
+    [MenuItem("CanalKeeper/Overhaul Live 3D Splash & Main Menu")]
+    public static void ApplyURPAndVisualsToScene()
+    {
+        Directory.CreateDirectory("Assets/Scenes");
+        Directory.CreateDirectory(ArtMaterialsDir);
+        Directory.CreateDirectory("Assets/Art/Shaders");
+        Directory.CreateDirectory("Assets/ScriptableObjects");
+        Directory.CreateDirectory(LevelsFolder);
+        Directory.CreateDirectory(AnimationsFolder);
+
+        EnsureURPPipelineConfigured();
+        Material waterMat = CreateOrUpdateWaterMaterial();
+
+        Scene activeScene = SceneManager.GetActiveScene();
+        if (!activeScene.IsValid() || activeScene.path != ScenePath)
+        {
+            if (File.Exists(ScenePath))
+            {
+                activeScene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            }
+            else
+            {
+                BuildCompleteProject();
+                return;
+            }
+        }
+
+        ConvertAllProjectMaterialsToURP();
+        ConfigureSceneLightingSkyboxAndVolume();
+        ApplyWaterMaterialToSceneRiver(waterMat);
+        BuildRiversideVillageEnvironment();
+        ClearPropsAroundWheelSlots(WheelSlotClearRadius);
+        ConfigureFlatteringCameraAngle();
+        PolishFloatingWheelLabels();
+        PolishTopHUDReadability();
+        UpgradeGameContentAndUIInScene();
+
+        EditorSceneManager.MarkSceneDirty(activeScene);
+        EditorSceneManager.SaveScene(activeScene, ScenePath);
+        EnsureSceneInBuildSettings(ScenePath);
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        Debug.Log("[CanalKeeper] Full upgrade applied (10 Levels, 4 Upgrades, 3 Wheel Evolutions, Credits, Splash, & 4 Pooled Debris) and scene saved!");
+    }
+
+    [MenuItem("CanalKeeper/Rebuild Complete Assignment 4 Scene & Assets")]
+    public static void BuildCompleteProject()
+    {
+        Directory.CreateDirectory("Assets/Scenes");
+        Directory.CreateDirectory("Assets/ScriptableObjects");
+        Directory.CreateDirectory("Assets/Materials");
+        Directory.CreateDirectory(ArtMaterialsDir);
+        Directory.CreateDirectory("Assets/Art/Shaders");
+
+        EnsureURPPipelineConfigured();
+
+        UpgradeData upgTurbine = CreateOrLoadAsset<UpgradeData>("Assets/ScriptableObjects/Upgrade_Turbine.asset");
+        upgTurbine.upgradeId = "turbine";
+        upgTurbine.upgradeName = "Turbine Blades";
+        upgTurbine.description = "+4 $/s base output per wheel";
+        upgTurbine.upgradeType = UpgradeType.WheelTurbineOutput;
+        upgTurbine.baseCost = 80;
+        upgTurbine.costGrowth = 1.5f;
+        upgTurbine.valuePerLevel = 4f;
+        EditorUtility.SetDirty(upgTurbine);
+
+        UpgradeData upgFlow = CreateOrLoadAsset<UpgradeData>("Assets/ScriptableObjects/Upgrade_DamFlow.asset");
+        upgFlow.upgradeId = "flow";
+        upgFlow.upgradeName = "Dam Overdrive";
+        upgFlow.description = "+15% Dam Closed income multiplier";
+        upgFlow.upgradeType = UpgradeType.CanalFlowEfficiency;
+        upgFlow.baseCost = 100;
+        upgFlow.costGrowth = 1.55f;
+        upgFlow.valuePerLevel = 0.15f;
+        EditorUtility.SetDirty(upgFlow);
+
+        UpgradeData upgFilter = CreateOrLoadAsset<UpgradeData>("Assets/ScriptableObjects/Upgrade_BioFilter.asset");
+        upgFilter.upgradeId = "filter";
+        upgFilter.upgradeName = "Bio-Filter Gate";
+        upgFilter.description = "-12% Water Quality drain rate";
+        upgFilter.upgradeType = UpgradeType.WaterPurifierFilter;
+        upgFilter.baseCost = 90;
+        upgFilter.costGrowth = 1.5f;
+        upgFilter.valuePerLevel = 0.12f;
+        EditorUtility.SetDirty(upgFilter);
+
+        LevelStageData[] stages = new LevelStageData[5];
+        string[] names = {
+            "Level 1: Village Brook",
+            "Level 2: Mill Valley",
+            "Level 3: Stone Gorge",
+            "Level 4: Iron Aqueduct",
+            "Level 5: Grand Hydro Dam"
+        };
+        double[] targets = { 500, 1100, 2200, 4200, 8000 };
+        double[] starts = { 60, 100, 150, 220, 320 };
+        float[] drains = { 5.0f, 6.0f, 7.0f, 8.0f, 9.5f };
+        int[] bonuses = { 120, 220, 380, 600, 1000 };
+        Color[] grounds = {
+            new Color(0.32f, 0.68f, 0.30f),
+            new Color(0.28f, 0.60f, 0.38f),
+            new Color(0.45f, 0.55f, 0.35f),
+            new Color(0.38f, 0.48f, 0.42f),
+            new Color(0.25f, 0.52f, 0.48f)
+        };
+        for (int i = 0; i < 5; i++)
+        {
+            LevelStageData st = CreateOrLoadAsset<LevelStageData>($"Assets/ScriptableObjects/Stage_{i + 1}.asset");
+            st.levelNumber = i + 1;
+            st.stageTitle = names[i];
+            st.startingMoney = starts[i];
+            st.targetMoney = targets[i];
+            st.qualityDrainRate = drains[i];
+            st.qualityRecoverRate = 4.5f;
+            st.minWinQuality = 50f;
+            st.completionBonusCoins = bonuses[i];
+            st.groundColor = grounds[i];
+            EditorUtility.SetDirty(st);
+            stages[i] = st;
+        }
+        AssetDatabase.SaveAssets();
+
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+
+        Camera cam = Camera.main;
+        cam.transform.position = new Vector3(0f, 9.5f, -8.5f);
+        cam.transform.rotation = Quaternion.Euler(46f, 0f, 0f);
+        cam.backgroundColor = new Color(0.12f, 0.22f, 0.34f);
+
+        Shader stdShader = Shader.Find("Universal Render Pipeline/Lit");
+        if (stdShader == null) stdShader = Shader.Find("Standard");
+
+        GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        ground.name = "Ground";
+        ground.transform.localScale = new Vector3(3f, 1f, 4f);
+        Material matGround = new Material(stdShader) { color = grounds[0] };
+        AssetDatabase.CreateAsset(matGround, "Assets/Materials/Mat_Ground.mat");
+        ground.GetComponent<Renderer>().sharedMaterial = matGround;
+
+        GameObject river = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        river.name = "River";
+        river.transform.position = new Vector3(0f, 0.05f, 0f);
+        river.transform.localScale = new Vector3(3.4f, 0.12f, 24f);
+        Material matRiver = CreateOrUpdateWaterMaterial();
+        river.GetComponent<Renderer>().sharedMaterial = matRiver;
+
+        GameObject dam = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        dam.name = "DamWall";
+        dam.transform.position = new Vector3(0f, 0.55f, 4.8f);
+        dam.transform.localScale = new Vector3(4.4f, 1.1f, 0.8f);
+        Material matDam = new Material(stdShader) { color = new Color(0.45f, 0.45f, 0.48f) };
+        AssetDatabase.CreateAsset(matDam, "Assets/Materials/Mat_Dam.mat");
+        dam.GetComponent<Renderer>().sharedMaterial = matDam;
+
+        GameObject esObj = new GameObject("EventSystem");
+        esObj.AddComponent<EventSystem>();
+        esObj.AddComponent<StandaloneInputModule>();
+
+        GameObject canvasObj = new GameObject("Canvas");
+        Canvas canvas = canvasObj.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1080f, 1920f);
+        scaler.matchWidthOrHeight = 0.5f;
+        canvasObj.AddComponent<GraphicRaycaster>();
+
+        Font builtinFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (builtinFont == null) builtinFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+        GameObject sysObj = new GameObject("GameSystems");
+        GameManager gm = sysObj.AddComponent<GameManager>();
+        sysObj.AddComponent<AudioManager>();
+        ObjectPooler pooler = sysObj.AddComponent<ObjectPooler>();
+        UIManager ui = sysObj.AddComponent<UIManager>();
+
+        gm.stages = stages;
+        gm.turbineUpgradeData = upgTurbine;
+        gm.flowUpgradeData = upgFlow;
+        gm.filterUpgradeData = upgFilter;
+        gm.riverRenderer = river.GetComponent<Renderer>();
+        gm.groundRenderer = ground.GetComponent<Renderer>();
+        gm.cameraTransform = cam.transform;
+
+        GameObject poolContainer = new GameObject("PooledPopups");
+        poolContainer.transform.SetParent(canvasObj.transform, false);
+        GameObject popupTemplate = new GameObject("PopupTemplate");
+        popupTemplate.transform.SetParent(poolContainer.transform, false);
+        Text popTxt = popupTemplate.AddComponent<Text>();
+        popTxt.font = builtinFont;
+        popTxt.fontSize = 36;
+        popTxt.fontStyle = FontStyle.Bold;
+        popTxt.alignment = TextAnchor.MiddleCenter;
+        popTxt.text = "+$12";
+        popupTemplate.GetComponent<RectTransform>().sizeDelta = new Vector2(260, 60);
+        popupTemplate.AddComponent<FloatingIncomePopup>();
+        popupTemplate.SetActive(false);
+        pooler.InitializePool(popupTemplate, poolContainer.transform);
+
+        Material matWood = new Material(stdShader) { color = new Color(0.55f, 0.32f, 0.14f) };
+        Material matSteel = new Material(stdShader) { color = new Color(0.75f, 0.78f, 0.82f) };
+        Material matGold = new Material(stdShader) { color = new Color(0.95f, 0.78f, 0.20f) };
+        AssetDatabase.CreateAsset(matWood, "Assets/Materials/Mat_Wood.mat");
+        AssetDatabase.CreateAsset(matSteel, "Assets/Materials/Mat_Steel.mat");
+        AssetDatabase.CreateAsset(matGold, "Assets/Materials/Mat_Gold.mat");
+
+        float[] zPositions = { -3.2f, -0.2f, 2.8f };
+        for (int i = 0; i < 3; i++)
+        {
+            GameObject slotObj = new GameObject($"WheelSlot_{i + 1}");
+            slotObj.transform.position = new Vector3(-2.3f, 0.5f, zPositions[i]);
+            BoxCollider col = slotObj.AddComponent<BoxCollider>();
+            col.size = new Vector3(2.4f, 1.5f, 2.2f);
+            WaterWheelSlot slot = slotObj.AddComponent<WaterWheelSlot>();
+
+            GameObject t1 = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            t1.name = "Tier1_WoodWheel";
+            t1.transform.SetParent(slotObj.transform, false);
+            t1.transform.localPosition = new Vector3(1.1f, 0.2f, 0f);
+            t1.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            t1.transform.localScale = new Vector3(1.5f, 0.35f, 1.5f);
+            t1.GetComponent<Renderer>().sharedMaterial = matWood;
+            Object.DestroyImmediate(t1.GetComponent<Collider>());
+
+            GameObject t2 = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            t2.name = "Tier2_SteelTurbine";
+            t2.transform.SetParent(slotObj.transform, false);
+            t2.transform.localPosition = new Vector3(1.1f, 0.4f, 0f);
+            t2.transform.localScale = new Vector3(1.8f, 0.7f, 1.8f);
+            t2.GetComponent<Renderer>().sharedMaterial = matSteel;
+            Object.DestroyImmediate(t2.GetComponent<Collider>());
+
+            GameObject t3 = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            t3.name = "Tier3_HydroStation";
+            t3.transform.SetParent(slotObj.transform, false);
+            t3.transform.localPosition = new Vector3(1.1f, 0.6f, 0f);
+            t3.transform.localScale = new Vector3(2.1f, 1.3f, 2.1f);
+            t3.GetComponent<Renderer>().sharedMaterial = matGold;
+            Object.DestroyImmediate(t3.GetComponent<Collider>());
+
+            GameObject psObj = new GameObject("SplashParticles");
+            psObj.transform.SetParent(slotObj.transform, false);
+            psObj.transform.localPosition = new Vector3(1.1f, 0.2f, 0f);
+            ParticleSystem ps = psObj.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.duration = 0.4f;
+            main.startLifetime = 0.5f;
+            main.startSpeed = 4f;
+            main.startSize = 0.25f;
+            main.startColor = Color.cyan;
+
+            GameObject wCanvasObj = new GameObject("WorldLabelCanvas");
+            wCanvasObj.transform.SetParent(slotObj.transform, false);
+            wCanvasObj.transform.localPosition = new Vector3(-0.3f, 0.8f, 0f);
+            wCanvasObj.transform.localRotation = Quaternion.Euler(46f, 0f, 0f);
+            Canvas wCanvas = wCanvasObj.AddComponent<Canvas>();
+            wCanvas.renderMode = RenderMode.WorldSpace;
+            wCanvasObj.GetComponent<RectTransform>().sizeDelta = new Vector2(320f, 110f);
+            wCanvasObj.transform.localScale = Vector3.one * 0.01f;
+
+            Text wTxt = CreateText(wCanvasObj.transform, "PriceLabel", "BUILD WHEEL\n$50", builtinFont, 32, Color.white);
+            StretchFull(wTxt.rectTransform);
+
+            slot.SetupVisuals(t1, t2, t3, ps, wTxt);
+            gm.wheelSlots.Add(slot);
+        }
+
+        GameObject hud = CreatePanel(canvasObj.transform, "GameplayHUD", new Color(0, 0, 0, 0));
+        ui.gameplayHudPanel = hud;
+
+        ui.hudStageTitleText = CreateText(hud.transform, "StageTitle", "Level 1: Village Brook", builtinFont, 36, Color.white);
+        SetRect(ui.hudStageTitleText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(600, 60));
+
+        ui.hudMoneyText = CreateText(hud.transform, "MoneyText", "$60 / $500", builtinFont, 48, Color.white);
+        ui.hudMoneyText.alignment = TextAnchor.MiddleLeft;
+        SetRect(ui.hudMoneyText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(260, -140), new Vector2(460, 70));
+
+        ui.hudIncomeRateText = CreateText(hud.transform, "IncomeRateText", "$0/s", builtinFont, 36, new Color(1f, 0.92f, 0.25f));
+        ui.hudIncomeRateText.alignment = TextAnchor.MiddleLeft;
+        SetRect(ui.hudIncomeRateText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(260, -205), new Vector2(460, 55));
+
+        Text wqLabel = CreateText(hud.transform, "WQLabel", "WATER QUALITY", builtinFont, 24, Color.white);
+        SetRect(wqLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-210, -115), new Vector2(340, 40));
+
+        GameObject sliderObj = new GameObject("WaterQualitySlider");
+        sliderObj.transform.SetParent(hud.transform, false);
+        Slider wqSlider = sliderObj.AddComponent<Slider>();
+        wqSlider.interactable = false;
+        wqSlider.value = 1f;
+        SetRect(sliderObj.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-210, -160), new Vector2(340, 42));
+        Image bgImg = sliderObj.AddComponent<Image>();
+        bgImg.color = new Color(0.15f, 0.15f, 0.15f, 0.85f);
+        GameObject fillObj = new GameObject("Fill");
+        fillObj.transform.SetParent(sliderObj.transform, false);
+        Image fillImg = fillObj.AddComponent<Image>();
+        fillImg.color = Color.cyan;
+        StretchFull(fillImg.rectTransform);
+        wqSlider.fillRect = fillImg.rectTransform;
+        ui.hudWaterQualitySlider = wqSlider;
+        ui.hudWaterQualityFill = fillImg;
+
+        Button pauseBtn = CreateButton(hud.transform, "PauseBtn", "||", builtinFont, 34, new Color(0.2f, 0.25f, 0.35f), Color.white);
+        SetRect(pauseBtn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-70, -60), new Vector2(90, 75));
+        pauseBtn.onClick.AddListener(ui.OnClickPause);
+
+        Button damBtn = CreateButton(hud.transform, "DamToggleButton", "DAM: OPEN (Normal Flow)", builtinFont, 34, new Color(0.12f, 0.45f, 0.75f), Color.white);
+        SetRect(damBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 140), new Vector2(760, 120));
+        damBtn.onClick.AddListener(ui.OnClickToggleDam);
+        ui.hudDamButtonText = damBtn.GetComponentInChildren<Text>();
+
+        GameObject menu = CreatePanel(canvasObj.transform, "MainMenuPanel", new Color(0.08f, 0.18f, 0.30f, 0.96f));
+        ui.mainMenuPanel = menu;
+        Text title = CreateText(menu.transform, "Title", "CANAL KEEPER\nWATER POWER TYCOON", builtinFont, 64, Color.white);
+        SetRect(title.rectTransform, new Vector2(0.5f, 0.78f), new Vector2(0.5f, 0.78f), Vector2.zero, new Vector2(900, 220));
+
+        ui.menuCoinsText = CreateText(menu.transform, "MenuCoins", "Coins: 150", builtinFont, 40, new Color(1f, 0.85f, 0.2f));
+        SetRect(ui.menuCoinsText.rectTransform, new Vector2(0.5f, 0.64f), new Vector2(0.5f, 0.64f), Vector2.zero, new Vector2(600, 70));
+
+        Button playBtn = CreateButton(menu.transform, "PlayBtn", "PLAY / LEVEL SELECT", builtinFont, 38, new Color(0.18f, 0.68f, 0.35f), Color.white);
+        SetRect(playBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.48f), new Vector2(0.5f, 0.48f), Vector2.zero, new Vector2(620, 115));
+        playBtn.onClick.AddListener(ui.OnClickOpenLevelSelect);
+
+        Button shopBtn = CreateButton(menu.transform, "ShopBtn", "UPGRADE SHOP", builtinFont, 38, new Color(0.85f, 0.55f, 0.15f), Color.white);
+        SetRect(shopBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.35f), new Vector2(0.5f, 0.35f), Vector2.zero, new Vector2(620, 115));
+        shopBtn.onClick.AddListener(ui.OnClickOpenShop);
+
+        Button setBtn = CreateButton(menu.transform, "SettingsBtn", "SETTINGS", builtinFont, 38, new Color(0.28f, 0.38f, 0.50f), Color.white);
+        SetRect(setBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.22f), new Vector2(0.5f, 0.22f), Vector2.zero, new Vector2(620, 115));
+        setBtn.onClick.AddListener(ui.OnClickOpenSettings);
+
+        GameObject offBanner = CreatePanel(menu.transform, "OfflineBanner", new Color(0.12f, 0.35f, 0.55f, 0.98f));
+        SetRect(offBanner.GetComponent<RectTransform>(), new Vector2(0.5f, 0.1f), new Vector2(0.5f, 0.1f), Vector2.zero, new Vector2(880, 120));
+        ui.offlineBannerPanel = offBanner;
+        ui.offlineBannerText = CreateText(offBanner.transform, "OffTxt", "Offline Earnings: +0 Coins", builtinFont, 28, Color.white);
+        SetRect(ui.offlineBannerText.rectTransform, new Vector2(0.4f, 0.5f), new Vector2(0.4f, 0.5f), Vector2.zero, new Vector2(620, 90));
+        Button offOk = CreateButton(offBanner.transform, "OffOk", "OK", builtinFont, 28, new Color(0.2f, 0.7f, 0.35f), Color.white);
+        SetRect(offOk.GetComponent<RectTransform>(), new Vector2(0.88f, 0.5f), new Vector2(0.88f, 0.5f), Vector2.zero, new Vector2(140, 75));
+        offOk.onClick.AddListener(ui.OnClickDismissOffline);
+
+        GameObject lvlPanel = CreatePanel(canvasObj.transform, "LevelSelectPanel", new Color(0.08f, 0.16f, 0.26f, 0.97f));
+        ui.levelSelectPanel = lvlPanel;
+        Text lvlHeader = CreateText(lvlPanel.transform, "LvlHeader", "SELECT CANAL STAGE", builtinFont, 52, Color.white);
+        SetRect(lvlHeader.rectTransform, new Vector2(0.5f, 0.88f), new Vector2(0.5f, 0.88f), Vector2.zero, new Vector2(800, 100));
+
+        ui.levelButtons = new Button[5];
+        ui.levelButtonLabels = new Text[5];
+        for (int i = 0; i < 5; i++)
+        {
+            int capturedIndex = i;
+            Button lb = CreateButton(lvlPanel.transform, $"StageBtn_{i + 1}", $"Level {i + 1}", builtinFont, 30, new Color(0.16f, 0.45f, 0.68f), Color.white);
+            SetRect(lb.GetComponent<RectTransform>(), new Vector2(0.5f, 0.74f - i * 0.125f), new Vector2(0.5f, 0.74f - i * 0.125f), Vector2.zero, new Vector2(780, 105));
+            lb.onClick.AddListener(() => ui.OnClickSelectLevel(capturedIndex));
+            ui.levelButtons[i] = lb;
+            ui.levelButtonLabels[i] = lb.GetComponentInChildren<Text>();
+        }
+        Button lvlBack = CreateButton(lvlPanel.transform, "LvlBackBtn", "BACK TO MENU", builtinFont, 34, new Color(0.45f, 0.25f, 0.25f), Color.white);
+        SetRect(lvlBack.GetComponent<RectTransform>(), new Vector2(0.5f, 0.1f), new Vector2(0.5f, 0.1f), Vector2.zero, new Vector2(460, 95));
+        lvlBack.onClick.AddListener(ui.OnClickOpenMenu);
+
+        GameObject shop = CreatePanel(canvasObj.transform, "ShopPanel", new Color(0.12f, 0.14f, 0.22f, 0.97f));
+        ui.shopPanel = shop;
+        Text shopHeader = CreateText(shop.transform, "ShopHeader", "WORKSHOP UPGRADES", builtinFont, 52, Color.white);
+        SetRect(shopHeader.rectTransform, new Vector2(0.5f, 0.88f), new Vector2(0.5f, 0.88f), Vector2.zero, new Vector2(800, 100));
+
+        ui.shopCoinsText = CreateText(shop.transform, "ShopCoins", "Coins: 150", builtinFont, 38, new Color(1f, 0.85f, 0.2f));
+        SetRect(ui.shopCoinsText.rectTransform, new Vector2(0.5f, 0.80f), new Vector2(0.5f, 0.80f), Vector2.zero, new Vector2(600, 60));
+
+        ui.shopItemTitles = new Text[3];
+        ui.shopItemCosts = new Text[3];
+        ui.shopBuyButtons = new Button[3];
+        for (int i = 0; i < 3; i++)
+        {
+            int capturedType = i;
+            GameObject card = CreatePanel(shop.transform, $"UpgradeCard_{i}", new Color(0.20f, 0.24f, 0.34f, 1f));
+            SetRect(card.GetComponent<RectTransform>(), new Vector2(0.5f, 0.64f - i * 0.19f), new Vector2(0.5f, 0.64f - i * 0.19f), Vector2.zero, new Vector2(880, 165));
+
+            Text tInfo = CreateText(card.transform, "Info", "Upgrade", builtinFont, 28, Color.white);
+            tInfo.alignment = TextAnchor.MiddleLeft;
+            SetRect(tInfo.rectTransform, new Vector2(0.34f, 0.5f), new Vector2(0.34f, 0.5f), Vector2.zero, new Vector2(540, 140));
+            ui.shopItemTitles[i] = tInfo;
+
+            Button buyB = CreateButton(card.transform, "BuyBtn", "Upgrade: 80", builtinFont, 26, new Color(0.2f, 0.68f, 0.35f), Color.white);
+            SetRect(buyB.GetComponent<RectTransform>(), new Vector2(0.82f, 0.5f), new Vector2(0.82f, 0.5f), Vector2.zero, new Vector2(260, 110));
+            buyB.onClick.AddListener(() => ui.OnClickBuyUpgrade(capturedType));
+            ui.shopBuyButtons[i] = buyB;
+            ui.shopItemCosts[i] = buyB.GetComponentInChildren<Text>();
+        }
+        Button shopBack = CreateButton(shop.transform, "ShopBackBtn", "BACK TO MENU", builtinFont, 34, new Color(0.45f, 0.25f, 0.25f), Color.white);
+        SetRect(shopBack.GetComponent<RectTransform>(), new Vector2(0.5f, 0.1f), new Vector2(0.5f, 0.1f), Vector2.zero, new Vector2(460, 95));
+        shopBack.onClick.AddListener(ui.OnClickOpenMenu);
+
+        GameObject settings = CreatePanel(canvasObj.transform, "SettingsPanel", new Color(0.10f, 0.14f, 0.20f, 0.97f));
+        ui.settingsPanel = settings;
+        Text setHeader = CreateText(settings.transform, "SetHeader", "AUDIO SETTINGS", builtinFont, 52, Color.white);
+        SetRect(setHeader.rectTransform, new Vector2(0.5f, 0.82f), new Vector2(0.5f, 0.82f), Vector2.zero, new Vector2(700, 100));
+
+        Text mLbl = CreateText(settings.transform, "MasterLbl", "Master Volume", builtinFont, 34, Color.white);
+        SetRect(mLbl.rectTransform, new Vector2(0.5f, 0.65f), new Vector2(0.5f, 0.65f), Vector2.zero, new Vector2(600, 60));
+        ui.masterVolumeSlider = CreateInteractiveSlider(settings.transform, "MasterSlider", new Vector2(0.5f, 0.58f));
+
+        Text sLbl = CreateText(settings.transform, "SfxLbl", "SFX Volume", builtinFont, 34, Color.white);
+        SetRect(sLbl.rectTransform, new Vector2(0.5f, 0.45f), new Vector2(0.5f, 0.45f), Vector2.zero, new Vector2(600, 60));
+        ui.sfxVolumeSlider = CreateInteractiveSlider(settings.transform, "SfxSlider", new Vector2(0.5f, 0.38f));
+
+        Button setBack = CreateButton(settings.transform, "SetBackBtn", "SAVE & BACK", builtinFont, 34, new Color(0.2f, 0.65f, 0.35f), Color.white);
+        SetRect(setBack.GetComponent<RectTransform>(), new Vector2(0.5f, 0.18f), new Vector2(0.5f, 0.18f), Vector2.zero, new Vector2(460, 100));
+        setBack.onClick.AddListener(ui.OnClickOpenMenu);
+
+        GameObject pause = CreatePanel(canvasObj.transform, "PausePanel", new Color(0f, 0f, 0f, 0.85f));
+        ui.pausePanel = pause;
+        Text pTitle = CreateText(pause.transform, "PauseTitle", "GAME PAUSED", builtinFont, 56, Color.white);
+        SetRect(pTitle.rectTransform, new Vector2(0.5f, 0.72f), new Vector2(0.5f, 0.72f), Vector2.zero, new Vector2(700, 100));
+
+        Button resBtn = CreateButton(pause.transform, "ResumeBtn", "RESUME", builtinFont, 36, new Color(0.2f, 0.68f, 0.35f), Color.white);
+        SetRect(resBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.54f), new Vector2(0.5f, 0.54f), Vector2.zero, new Vector2(520, 105));
+        resBtn.onClick.AddListener(ui.OnClickResume);
+
+        Button pRetryBtn = CreateButton(pause.transform, "PauseRetryBtn", "RESTART STAGE", builtinFont, 36, new Color(0.75f, 0.50f, 0.15f), Color.white);
+        SetRect(pRetryBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.40f), new Vector2(0.5f, 0.40f), Vector2.zero, new Vector2(520, 105));
+        pRetryBtn.onClick.AddListener(ui.OnClickRetry);
+
+        Button pMenuBtn = CreateButton(pause.transform, "PauseMenuBtn", "MAIN MENU", builtinFont, 36, new Color(0.45f, 0.25f, 0.25f), Color.white);
+        SetRect(pMenuBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.26f), new Vector2(0.5f, 0.26f), Vector2.zero, new Vector2(520, 105));
+        pMenuBtn.onClick.AddListener(ui.OnClickOpenMenu);
+
+        GameObject endPanel = CreatePanel(canvasObj.transform, "EndRunPanel", new Color(0.06f, 0.10f, 0.16f, 0.94f));
+        ui.endRunPanel = endPanel;
+        ui.endTitleText = CreateText(endPanel.transform, "EndTitle", "STAGE COMPLETE!", builtinFont, 58, Color.green);
+        SetRect(ui.endTitleText.rectTransform, new Vector2(0.5f, 0.80f), new Vector2(0.5f, 0.80f), Vector2.zero, new Vector2(850, 110));
+
+        ui.endSummaryText = CreateText(endPanel.transform, "EndSummary", "Summary", builtinFont, 34, Color.white);
+        SetRect(ui.endSummaryText.rectTransform, new Vector2(0.5f, 0.64f), new Vector2(0.5f, 0.64f), Vector2.zero, new Vector2(820, 180));
+
+        Button adBtn = CreateButton(endPanel.transform, "WatchAdBtn", "WATCH AD FOR 2X COINS (3s)", builtinFont, 30, new Color(0.88f, 0.62f, 0.12f), Color.white);
+        SetRect(adBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.47f), new Vector2(0.5f, 0.47f), Vector2.zero, new Vector2(680, 105));
+        adBtn.onClick.AddListener(ui.OnClickWatchMockAd);
+        ui.watchAdButton = adBtn;
+        ui.watchAdButtonText = adBtn.GetComponentInChildren<Text>();
+
+        Button nextBtn = CreateButton(endPanel.transform, "NextLevelBtn", "NEXT LEVEL", builtinFont, 34, new Color(0.18f, 0.68f, 0.35f), Color.white);
+        SetRect(nextBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.34f), new Vector2(0.5f, 0.34f), Vector2.zero, new Vector2(540, 95));
+        nextBtn.onClick.AddListener(ui.OnClickNextLevel);
+        ui.nextLevelButton = nextBtn;
+
+        Button retryEndBtn = CreateButton(endPanel.transform, "RetryEndBtn", "RETRY", builtinFont, 34, new Color(0.20f, 0.48f, 0.72f), Color.white);
+        SetRect(retryEndBtn.GetComponent<RectTransform>(), new Vector2(0.32f, 0.20f), new Vector2(0.32f, 0.20f), Vector2.zero, new Vector2(320, 95));
+        retryEndBtn.onClick.AddListener(ui.OnClickRetry);
+
+        Button shopEndBtn = CreateButton(endPanel.transform, "ShopEndBtn", "SHOP", builtinFont, 34, new Color(0.55f, 0.35f, 0.65f), Color.white);
+        SetRect(shopEndBtn.GetComponent<RectTransform>(), new Vector2(0.68f, 0.20f), new Vector2(0.68f, 0.20f), Vector2.zero, new Vector2(320, 95));
+        shopEndBtn.onClick.AddListener(ui.OnClickOpenShop);
+
+        GameObject adOverlay = CreatePanel(canvasObj.transform, "MockAdPanel", new Color(0.02f, 0.02f, 0.05f, 0.98f));
+        ui.mockAdPanel = adOverlay;
+        ui.mockAdCountdownText = CreateText(adOverlay.transform, "AdCountdown", "SPONSORED AD PLAYING...\n3s", builtinFont, 44, Color.yellow);
+        SetRect(ui.mockAdCountdownText.rectTransform, new Vector2(0.5f, 0.58f), new Vector2(0.5f, 0.58f), Vector2.zero, new Vector2(850, 220));
+        Button closeAdBtn = CreateButton(adOverlay.transform, "CloseAdBtn", "COLLECT & CLOSE", builtinFont, 34, new Color(0.2f, 0.68f, 0.35f), Color.white);
+        SetRect(closeAdBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.36f), new Vector2(0.5f, 0.36f), Vector2.zero, new Vector2(480, 105));
+        closeAdBtn.onClick.AddListener(ui.OnClickCloseMockAd);
+        ui.mockAdCloseButton = closeAdBtn;
+        adOverlay.SetActive(false);
+
+        GameObject splash = CreatePanel(canvasObj.transform, "SplashPanel", new Color(0.05f, 0.12f, 0.22f, 1f));
+        ui.splashPanel = splash;
+        Text splashTxt = CreateText(splash.transform, "SplashTxt", "CANAL KEEPER", builtinFont, 68, Color.cyan);
+        splashTxt.fontStyle = FontStyle.Bold;
+        SetRect(splashTxt.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 220));
+
+        ConvertAllProjectMaterialsToURP();
+        ConfigureSceneLightingSkyboxAndVolume();
+        BuildRiversideVillageEnvironment();
+        ClearPropsAroundWheelSlots(WheelSlotClearRadius);
+        ConfigureFlatteringCameraAngle();
+        PolishFloatingWheelLabels();
+        PolishTopHUDReadability();
+        UpgradeGameContentAndUIInScene();
+
+        EditorSceneManager.SaveScene(scene, ScenePath);
+        EnsureSceneInBuildSettings(ScenePath);
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        Debug.Log("[CanalKeeper] Complete Assignment 4 Vertical Slice Scene & Assets Built Successfully!");
+    }
+
+    private static UniversalRenderPipelineAsset EnsureURPPipelineConfigured()
+    {
+        Directory.CreateDirectory(ArtMaterialsDir);
+
+        UniversalRenderPipelineAsset urpAsset = GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;
+        UniversalRendererData rendererData = null;
+
+        if (urpAsset == null)
+        {
+            urpAsset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(UrpAssetPath);
+        }
+
+        if (urpAsset == null)
+        {
+            rendererData = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(UrpRendererPath);
+            if (rendererData == null)
+            {
+                rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
+                rendererData.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(
+                    "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
+                AssetDatabase.CreateAsset(rendererData, UrpRendererPath);
+            }
+
+            urpAsset = UniversalRenderPipelineAsset.Create(rendererData);
+            AssetDatabase.CreateAsset(urpAsset, UrpAssetPath);
+        }
+        else
+        {
+            rendererData = GetDefaultRendererData(urpAsset);
+        }
+
+        if (rendererData != null)
+        {
+            if (rendererData.postProcessData == null)
+            {
+                rendererData.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(
+                    "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
+            }
+            EnsureSSAOFeature(rendererData);
+            EditorUtility.SetDirty(rendererData);
+        }
+
+        urpAsset.supportsHDR = true;
+        urpAsset.supportsCameraDepthTexture = true;
+        urpAsset.shadowDistance = 60f;
+        urpAsset.msaaSampleCount = 4;
+
+        SerializedObject urpSO = new SerializedObject(urpAsset);
+        SerializedProperty mainShadowsProp = urpSO.FindProperty("m_MainLightShadowsSupported");
+        if (mainShadowsProp != null) mainShadowsProp.boolValue = true;
+        SerializedProperty softShadowsProp = urpSO.FindProperty("m_SoftShadowsSupported");
+        if (softShadowsProp != null) softShadowsProp.boolValue = true;
+        SerializedProperty shadowResProp = urpSO.FindProperty("m_MainLightShadowmapResolution");
+        if (shadowResProp != null) shadowResProp.intValue = 2048;
+        urpSO.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(urpAsset);
+
+        GraphicsSettings.defaultRenderPipeline = urpAsset;
+        if (QualitySettings.renderPipeline != null && !(QualitySettings.renderPipeline is UniversalRenderPipelineAsset))
+        {
+            QualitySettings.renderPipeline = urpAsset;
+        }
+
+        AssetDatabase.SaveAssets();
+        return urpAsset;
+    }
+
+    private static UniversalRendererData GetDefaultRendererData(UniversalRenderPipelineAsset urpAsset)
+    {
+        if (urpAsset == null) return null;
+        SerializedObject urpSO = new SerializedObject(urpAsset);
+        SerializedProperty listProp = urpSO.FindProperty("m_RendererDataList");
+        if (listProp != null && listProp.isArray && listProp.arraySize > 0)
+        {
+            return listProp.GetArrayElementAtIndex(0).objectReferenceValue as UniversalRendererData;
+        }
+        return null;
+    }
+
+    private static void EnsureSSAOFeature(UniversalRendererData rendererData)
+    {
+        if (rendererData == null) return;
+
+        ScreenSpaceAmbientOcclusion existing = rendererData.rendererFeatures
+            .OfType<ScreenSpaceAmbientOcclusion>()
+            .FirstOrDefault();
+
+        if (existing != null)
+        {
+            existing.SetActive(true);
+            ConfigureSSAOSettings(existing);
+            EditorUtility.SetDirty(existing);
+            return;
+        }
+
+        ScreenSpaceAmbientOcclusion ssao = ScriptableObject.CreateInstance<ScreenSpaceAmbientOcclusion>();
+        ssao.name = nameof(ScreenSpaceAmbientOcclusion);
+        ConfigureSSAOSettings(ssao);
+
+        if (EditorUtility.IsPersistent(rendererData))
+        {
+            AssetDatabase.AddObjectToAsset(ssao, rendererData);
+        }
+
+        AssetDatabase.TryGetGUIDAndLocalFileIdentifier(ssao, out _, out long localId);
+
+        SerializedObject rendererSO = new SerializedObject(rendererData);
+        SerializedProperty featuresProp = rendererSO.FindProperty("m_RendererFeatures");
+        SerializedProperty mapProp = rendererSO.FindProperty("m_RendererFeatureMap");
+        if (featuresProp != null && mapProp != null)
+        {
+            int idx = featuresProp.arraySize;
+            featuresProp.arraySize = idx + 1;
+            featuresProp.GetArrayElementAtIndex(idx).objectReferenceValue = ssao;
+
+            mapProp.arraySize = idx + 1;
+            mapProp.GetArrayElementAtIndex(idx).longValue = localId;
+        }
+        rendererSO.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(ssao);
+        EditorUtility.SetDirty(rendererData);
+    }
+
+    private static void ConfigureSSAOSettings(ScreenSpaceAmbientOcclusion ssao)
+    {
+        SerializedObject ssaoSO = new SerializedObject(ssao);
+        SerializedProperty settingsProp = ssaoSO.FindProperty("m_Settings");
+        if (settingsProp != null)
+        {
+            SerializedProperty intensityProp = settingsProp.FindPropertyRelative("Intensity");
+            if (intensityProp != null) intensityProp.floatValue = 0.45f;
+            SerializedProperty radiusProp = settingsProp.FindPropertyRelative("Radius");
+            if (radiusProp != null) radiusProp.floatValue = 0.25f;
+            SerializedProperty directLightingProp = settingsProp.FindPropertyRelative("DirectLightingStrength");
+            if (directLightingProp != null) directLightingProp.floatValue = 0.20f;
+        }
+        ssaoSO.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static Material CreateOrUpdateWaterMaterial()
+    {
+        Directory.CreateDirectory(ArtMaterialsDir);
+
+        Shader waterShader = Shader.Find(WaterShaderName);
+        if (waterShader == null)
+        {
+            AssetDatabase.ImportAsset("Assets/Art/Shaders/CanalWater.shader", ImportAssetOptions.ForceUpdate);
+            waterShader = Shader.Find(WaterShaderName);
+        }
+        if (waterShader == null)
+        {
+            waterShader = Shader.Find("Universal Render Pipeline/Lit");
+            Debug.LogWarning($"[CanalKeeper] Could not find shader '{WaterShaderName}', falling back to URP Lit.");
+        }
+
+        Material waterMat = AssetDatabase.LoadAssetAtPath<Material>(WaterMaterialPath);
+        if (waterMat == null)
+        {
+            waterMat = new Material(waterShader);
+            AssetDatabase.CreateAsset(waterMat, WaterMaterialPath);
+        }
+        else if (waterMat.shader != waterShader)
+        {
+            waterMat.shader = waterShader;
+        }
+
+        if (waterMat.HasProperty("_CleanColor")) waterMat.SetColor("_CleanColor", new Color(0.10f, 0.72f, 0.88f, 1f));
+        if (waterMat.HasProperty("_CleanDeepColor")) waterMat.SetColor("_CleanDeepColor", new Color(0.04f, 0.44f, 0.68f, 1f));
+        if (waterMat.HasProperty("_PollutedColor")) waterMat.SetColor("_PollutedColor", new Color(0.40f, 0.31f, 0.17f, 1f));
+        if (waterMat.HasProperty("_PollutedDeepColor")) waterMat.SetColor("_PollutedDeepColor", new Color(0.24f, 0.19f, 0.11f, 1f));
+        if (waterMat.HasProperty("_PollutionAmount")) waterMat.SetFloat("_PollutionAmount", 0f);
+        if (waterMat.HasProperty("_FoamColor")) waterMat.SetColor("_FoamColor", new Color(0.95f, 0.99f, 1.0f, 1f));
+        if (waterMat.HasProperty("_EdgeFoamWidth")) waterMat.SetFloat("_EdgeFoamWidth", 0.14f);
+        if (waterMat.HasProperty("_SpecularColor")) waterMat.SetColor("_SpecularColor", new Color(1.0f, 0.96f, 0.86f, 1f));
+        if (waterMat.HasProperty("_SpecularIntensity")) waterMat.SetFloat("_SpecularIntensity", 1.2f);
+
+        EditorUtility.SetDirty(waterMat);
+        AssetDatabase.SaveAssets();
+        return waterMat;
+    }
+
+    private static void ConfigureSceneLightingSkyboxAndVolume()
+    {
+        // 1. Warm Directional Sun Light with Soft Shadows
+        Light sunLight = Object.FindObjectsByType<Light>(FindObjectsSortMode.None)
+            .FirstOrDefault(l => l.type == LightType.Directional);
+        if (sunLight == null)
+        {
+            GameObject lightObj = new GameObject("Directional Light");
+            sunLight = lightObj.AddComponent<Light>();
+            sunLight.type = LightType.Directional;
+        }
+
+        sunLight.color = new Color(1.0f, 0.94f, 0.84f);
+        sunLight.intensity = 1.35f;
+        sunLight.shadows = LightShadows.Soft;
+        sunLight.shadowStrength = 0.72f;
+        sunLight.shadowBias = 0.05f;
+        sunLight.shadowNormalBias = 0.4f;
+        sunLight.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+        RenderSettings.sun = sunLight;
+
+        // 2. Daytime Sunny Skybox from Assets/Fantasy Skybox FREE/ + Matching Subtle Horizon Fog
+        Material skyboxMat = FindDaytimeSkyboxMaterial();
+        if (skyboxMat != null)
+        {
+            RenderSettings.skybox = skyboxMat;
+        }
+        RenderSettings.ambientMode = AmbientMode.Skybox;
+        RenderSettings.ambientIntensity = 1.1f;
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.Linear;
+        RenderSettings.fogColor = new Color(0.76f, 0.88f, 0.96f, 1f);
+        RenderSettings.fogStartDistance = 24f;
+        RenderSettings.fogEndDistance = 95f;
+        DynamicGI.UpdateEnvironment();
+
+        // 3. Camera Skybox & URP Post-Processing
+        Camera cam = Camera.main;
+        if (cam != null)
+        {
+            cam.clearFlags = CameraClearFlags.Skybox;
+            UniversalAdditionalCameraData camData = cam.GetComponent<UniversalAdditionalCameraData>();
+            if (camData == null)
+            {
+                camData = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
+            }
+            camData.renderPostProcessing = true;
+            camData.volumeLayerMask = ~0;
+            EditorUtility.SetDirty(camData);
+        }
+
+        // 4. Global Volume with Light Bloom and Warm-Contrast Color Adjustments
+        VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfilePath);
+        if (profile == null)
+        {
+            profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            AssetDatabase.CreateAsset(profile, VolumeProfilePath);
+        }
+
+        if (!profile.TryGet(out Bloom bloom))
+        {
+            bloom = profile.Add<Bloom>(true);
+        }
+        bloom.active = true;
+        bloom.threshold.overrideState = true;
+        bloom.threshold.value = 0.95f;
+        bloom.intensity.overrideState = true;
+        bloom.intensity.value = 0.35f;
+        bloom.scatter.overrideState = true;
+        bloom.scatter.value = 0.65f;
+        bloom.tint.overrideState = true;
+        bloom.tint.value = new Color(1.0f, 0.97f, 0.92f, 1f);
+
+        if (!profile.TryGet(out ColorAdjustments colorAdj))
+        {
+            colorAdj = profile.Add<ColorAdjustments>(true);
+        }
+        colorAdj.active = true;
+        colorAdj.postExposure.overrideState = true;
+        colorAdj.postExposure.value = 0.12f;
+        colorAdj.contrast.overrideState = true;
+        colorAdj.contrast.value = 12f;
+        colorAdj.colorFilter.overrideState = true;
+        colorAdj.colorFilter.value = new Color(1.0f, 0.98f, 0.94f, 1f);
+        colorAdj.saturation.overrideState = true;
+        colorAdj.saturation.value = 14f;
+
+        if (!profile.TryGet(out Tonemapping tonemapping))
+        {
+            tonemapping = profile.Add<Tonemapping>(true);
+        }
+        tonemapping.active = true;
+        tonemapping.mode.overrideState = true;
+        tonemapping.mode.value = TonemappingMode.ACES;
+
+        EditorUtility.SetDirty(profile);
+        AssetDatabase.SaveAssets();
+
+        Volume globalVolume = Object.FindObjectsByType<Volume>(FindObjectsSortMode.None)
+            .FirstOrDefault(v => v.isGlobal);
+        if (globalVolume == null)
+        {
+            GameObject volObj = new GameObject("Global Volume");
+            volObj.layer = 0;
+            globalVolume = volObj.AddComponent<Volume>();
+        }
+        globalVolume.isGlobal = true;
+        globalVolume.priority = 0f;
+        globalVolume.weight = 1f;
+        globalVolume.sharedProfile = profile;
+        EditorUtility.SetDirty(globalVolume);
+    }
+
+    private static Material FindDaytimeSkyboxMaterial()
+    {
+        Material preferred = AssetDatabase.LoadAssetAtPath<Material>(PreferredSkyboxPath);
+        if (preferred != null) return preferred;
+
+        string[] guids = AssetDatabase.FindAssets("t:Material Day", new[] { "Assets/Fantasy Skybox FREE" });
+        foreach (string guid in guids)
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (!path.Contains("Sunless"))
+            {
+                Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (mat != null) return mat;
+            }
+        }
+        return null;
+    }
+
+    private static void ApplyWaterMaterialToSceneRiver(Material waterMat)
+    {
+        if (waterMat == null) return;
+
+        Renderer riverRenderer = null;
+        GameManager gm = Object.FindFirstObjectByType<GameManager>();
+        if (gm != null && gm.riverRenderer != null)
+        {
+            riverRenderer = gm.riverRenderer;
+        }
+
+        if (riverRenderer == null)
+        {
+            GameObject riverObj = GameObject.Find("River");
+            if (riverObj != null)
+            {
+                riverRenderer = riverObj.GetComponent<Renderer>();
+            }
+        }
+
+        if (riverRenderer != null)
+        {
+            riverRenderer.sharedMaterial = waterMat;
+            EditorUtility.SetDirty(riverRenderer);
+            if (gm != null && gm.riverRenderer == null)
+            {
+                gm.riverRenderer = riverRenderer;
+                EditorUtility.SetDirty(gm);
+            }
+        }
+    }
+
+    private static void EnsureSceneInBuildSettings(string scenePath)
+    {
+        var scenes = EditorBuildSettings.scenes.ToList();
+        int existingIdx = scenes.FindIndex(s => s.path == scenePath);
+        if (existingIdx >= 0)
+        {
+            scenes[existingIdx].enabled = true;
+        }
+        else
+        {
+            scenes.Insert(0, new EditorBuildSettingsScene(scenePath, true));
+        }
+        EditorBuildSettings.scenes = scenes.ToArray();
+    }
+
+    // =========================================================================
+    // 1. URP MATERIAL CONVERSION (FIX ALL PINK MATERIALS)
+    // =========================================================================
+
+    private static void ConvertAllProjectMaterialsToURP()
+    {
+        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+        Shader urpParticleUnlit = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        if (urpLit == null)
+        {
+            Debug.LogError("[CanalKeeper] Universal Render Pipeline/Lit shader not found!");
+            return;
+        }
+
+        // Convert every .mat in Assets/Materials and Assets/Art/Models
+        string[] searchFolders = new[] { "Assets/Materials", "Assets/Art/Models" }
+            .Where(AssetDatabase.IsValidFolder)
+            .ToArray();
+
+        if (searchFolders.Length > 0)
+        {
+            string[] matGuids = AssetDatabase.FindAssets("t:Material", searchFolders);
+            foreach (string guid in matGuids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (mat != null)
+                {
+                    ConvertMaterialToURPLit(mat, urpLit);
+                }
+            }
+        }
+
+        // Style core gameplay materials with rich URP/Lit colors & textures
+        Texture2D rocksTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{NatureTexDir}/Rocks_Diffuse.png");
+        Texture2D barkTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{NatureTexDir}/Bark_NormalTree.png");
+
+        Material matGround = GetOrCreateURPMaterial("Assets/Materials/Mat_Ground.mat", urpLit);
+        ConfigureURPLitMaterial(matGround, new Color(0.28f, 0.56f, 0.23f, 1f), null, 0f, 0.08f);
+
+        Material matDam = GetOrCreateURPMaterial("Assets/Materials/Mat_Dam.mat", urpLit);
+        ConfigureURPLitMaterial(matDam, new Color(0.58f, 0.59f, 0.56f, 1f), rocksTex, 0f, 0.14f, new Vector2(2f, 1f));
+
+        Material matWood = GetOrCreateURPMaterial("Assets/Materials/Mat_Wood.mat", urpLit);
+        ConfigureURPLitMaterial(matWood, new Color(0.62f, 0.36f, 0.17f, 1f), barkTex, 0f, 0.22f);
+
+        Material matSteel = GetOrCreateURPMaterial("Assets/Materials/Mat_Steel.mat", urpLit);
+        ConfigureURPLitMaterial(matSteel, new Color(0.76f, 0.80f, 0.85f, 1f), null, 0.72f, 0.62f);
+
+        Material matGold = GetOrCreateURPMaterial("Assets/Materials/Mat_Gold.mat", urpLit);
+        ConfigureURPLitMaterial(matGold, new Color(0.96f, 0.76f, 0.24f, 1f), null, 0.78f, 0.70f);
+
+        // Ensure Ground, DamWall, and WheelSlot_1/2/3 use converted URP materials
+        GameObject groundObj = GameObject.Find("Ground");
+        if (groundObj != null && groundObj.TryGetComponent<Renderer>(out var groundRend))
+        {
+            groundRend.sharedMaterial = matGround;
+            EditorUtility.SetDirty(groundRend);
+        }
+
+        GameObject damObj = GameObject.Find("DamWall");
+        if (damObj != null && damObj.TryGetComponent<Renderer>(out var damRend))
+        {
+            damRend.sharedMaterial = matDam;
+            EditorUtility.SetDirty(damRend);
+        }
+
+        Material splashMat = null;
+        if (urpParticleUnlit != null)
+        {
+            splashMat = AssetDatabase.LoadAssetAtPath<Material>($"{ArtMaterialsDir}/SplashParticle_URP.mat");
+            if (splashMat == null)
+            {
+                splashMat = new Material(urpParticleUnlit);
+                AssetDatabase.CreateAsset(splashMat, $"{ArtMaterialsDir}/SplashParticle_URP.mat");
+            }
+            else
+            {
+                splashMat.shader = urpParticleUnlit;
+            }
+            if (splashMat.HasProperty("_BaseColor")) splashMat.SetColor("_BaseColor", new Color(0.75f, 0.95f, 1.0f, 0.9f));
+            EditorUtility.SetDirty(splashMat);
+        }
+
+        WaterWheelSlot[] slots = Object.FindObjectsByType<WaterWheelSlot>(FindObjectsSortMode.None);
+        foreach (var slot in slots)
+        {
+            foreach (Renderer r in slot.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is ParticleSystemRenderer psr)
+                {
+                    if (splashMat != null)
+                    {
+                        psr.sharedMaterial = splashMat;
+                        EditorUtility.SetDirty(psr);
+                    }
+                    continue;
+                }
+
+                string n = r.gameObject.name;
+                if (n.Contains("Wood")) r.sharedMaterial = matWood;
+                else if (n.Contains("Steel")) r.sharedMaterial = matSteel;
+                else if (n.Contains("Gold") || n.Contains("Hydro")) r.sharedMaterial = matGold;
+                else if (r.sharedMaterial != null) ConvertMaterialToURPLit(r.sharedMaterial, urpLit);
+                EditorUtility.SetDirty(r);
+            }
+        }
+
+        // Sweep any remaining scene renderers for stray Built-in/Standard materials
+        foreach (Renderer r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+        {
+            if (r is ParticleSystemRenderer) continue;
+            Material[] mats = r.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                Material m = mats[i];
+                if (m == null || m.shader == null) continue;
+                string sName = m.shader.name;
+                if (sName.StartsWith("Universal Render Pipeline/") || sName.StartsWith("CanalKeeper/") || sName.StartsWith("Skybox/") || sName.StartsWith("UI/"))
+                    continue;
+
+                ConvertMaterialToURPLit(m, urpLit);
+                changed = true;
+            }
+            if (changed) EditorUtility.SetDirty(r);
+        }
+
+        AssetDatabase.SaveAssets();
+    }
+
+    private static Material GetOrCreateURPMaterial(string path, Shader urpLit)
+    {
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat == null)
+        {
+            mat = new Material(urpLit);
+            AssetDatabase.CreateAsset(mat, path);
+        }
+        else if (mat.shader != urpLit)
+        {
+            mat.shader = urpLit;
+        }
+        return mat;
+    }
+
+    private static void ConvertMaterialToURPLit(Material mat, Shader urpLit)
+    {
+        if (mat == null || urpLit == null) return;
+        string sName = mat.shader != null ? mat.shader.name : string.Empty;
+        if (sName.StartsWith("Universal Render Pipeline/") || sName.StartsWith("CanalKeeper/") || sName.StartsWith("Skybox/"))
+            return;
+
+        Color col = Color.white;
+        if (mat.HasProperty("_BaseColor")) col = mat.GetColor("_BaseColor");
+        else if (mat.HasProperty("_Color")) col = mat.GetColor("_Color");
+
+        Texture tex = null;
+        if (mat.HasProperty("_BaseMap")) tex = mat.GetTexture("_BaseMap");
+        else if (mat.HasProperty("_MainTex")) tex = mat.GetTexture("_MainTex");
+
+        float metallic = mat.HasProperty("_Metallic") ? mat.GetFloat("_Metallic") : 0f;
+        float smoothness = mat.HasProperty("_Smoothness")
+            ? mat.GetFloat("_Smoothness")
+            : (mat.HasProperty("_Glossiness") ? mat.GetFloat("_Glossiness") : 0.2f);
+
+        mat.shader = urpLit;
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
+        if (mat.HasProperty("_Color")) mat.SetColor("_Color", col);
+        if (tex != null && mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+        if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
+        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+        EditorUtility.SetDirty(mat);
+    }
+
+    private static void ConfigureURPLitMaterial(
+        Material mat,
+        Color baseColor,
+        Texture2D baseMap,
+        float metallic,
+        float smoothness,
+        Vector2? tiling = null,
+        Texture2D normalMap = null,
+        bool alphaClip = false,
+        float cutoff = 0.45f,
+        bool doubleSided = false)
+    {
+        if (mat == null) return;
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseColor);
+        if (mat.HasProperty("_Color")) mat.SetColor("_Color", baseColor);
+        if (mat.HasProperty("_BaseMap"))
+        {
+            mat.SetTexture("_BaseMap", baseMap);
+            if (tiling.HasValue) mat.SetTextureScale("_BaseMap", tiling.Value);
+        }
+        if (normalMap != null && mat.HasProperty("_BumpMap"))
+        {
+            mat.SetTexture("_BumpMap", normalMap);
+            mat.EnableKeyword("_NORMALMAP");
+        }
+        if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
+        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+
+        if (alphaClip)
+        {
+            if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);
+            if (mat.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", cutoff);
+            mat.EnableKeyword("_ALPHATEST_ON");
+            mat.renderQueue = (int)RenderQueue.AlphaTest;
+        }
+        else
+        {
+            if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 0f);
+            mat.DisableKeyword("_ALPHATEST_ON");
+            mat.renderQueue = -1;
+        }
+
+        if (mat.HasProperty("_Cull"))
+        {
+            mat.SetFloat("_Cull", doubleSided ? 0f : 2f);
+        }
+
+        EditorUtility.SetDirty(mat);
+    }
+
+    // =========================================================================
+    // 2. COMPLETE RIVERSIDE VILLAGE ENVIRONMENT
+    // =========================================================================
+
+    private struct NatureMaterialSet
+    {
+        public Material bark;
+        public Material twistedBark;
+        public Material leaves;
+        public Material pineLeaves;
+        public Material twistedLeaves;
+        public Material grass;
+        public Material flowers;
+        public Material rocks;
+        public Material pathRocks;
+        public Material mushrooms;
+    }
+
+    private static void BuildRiversideVillageEnvironment()
+    {
+        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+        if (urpLit == null) return;
+
+        // Expand ground plane so meadow reaches smoothly into horizon fog
+        GameObject groundObj = GameObject.Find("Ground");
+        if (groundObj != null)
+        {
+            groundObj.transform.localScale = new Vector3(8f, 1f, 8f);
+            EditorUtility.SetDirty(groundObj.transform);
+        }
+
+        // Prepare textured URP/Lit materials for Buildings and Nature props
+        Texture2D buildingTex = AssetDatabase.LoadAssetAtPath<Texture2D>(BuildingsTexPath);
+        Material buildingMat = GetOrCreateURPMaterial(VillageBuildingsMatPath, urpLit);
+        ConfigureURPLitMaterial(buildingMat, Color.white, buildingTex, 0f, 0.16f);
+
+        NatureMaterialSet natureMats = CreateOrUpdateNatureMaterials(urpLit);
+
+        // Remove previous environment root for clean idempotent rebuilds
+        GameObject existingRoot = GameObject.Find(VillageRootName);
+        if (existingRoot != null)
+        {
+            Object.DestroyImmediate(existingRoot);
+        }
+
+        GameObject root = new GameObject(VillageRootName);
+        Transform wallsParent = new GameObject("CanalWalls").transform;
+        wallsParent.SetParent(root.transform, false);
+        Transform villageParent = new GameObject("VillageBuildings").transform;
+        villageParent.SetParent(root.transform, false);
+        Transform bridgeParent = new GameObject("ArchedBridge").transform;
+        bridgeParent.SetParent(root.transform, false);
+        Transform natureParent = new GameObject("NatureProps").transform;
+        natureParent.SetParent(root.transform, false);
+
+        // A. Stone Canal Walls lining both sides of the river (X = -1.95 and +1.95)
+        float[] wheelZs = { -3.2f, -0.2f, 2.8f };
+        for (float z = -11.5f; z <= 11.5f; z += 1.0f)
+        {
+            bool inWheelBay = wheelZs.Any(wz => Mathf.Abs(z - wz) < 1.25f);
+            // Left bank wall: leave open bays around the 3 water wheels so zero stonework clips the wheels
+            if (!inWheelBay)
+            {
+                PlaceBuildingFbx(
+                    "wall-block-half.fbx",
+                    wallsParent,
+                    new Vector3(-1.95f, 0f, z),
+                    Quaternion.Euler(0f, 90f, 0f),
+                    new Vector3(1.05f, 0.85f, 0.9f),
+                    buildingMat);
+            }
+
+            // Right bank stone canal wall
+            PlaceBuildingFbx(
+                "wall-block-half.fbx",
+                wallsParent,
+                new Vector3(1.95f, 0f, z),
+                Quaternion.Euler(0f, -90f, 0f),
+                new Vector3(1.05f, 0.9f, 0.9f),
+                buildingMat);
+        }
+
+        // Stone pillars & lanterns framing the canal banks and dam abutments (outside WheelSlot clear radius)
+        float[] leftPillarZs = { -8.5f, -5.8f, 5.2f, 9.5f };
+        foreach (float pz in leftPillarZs)
+        {
+            PlaceBuildingFbx("pillar-stone.fbx", wallsParent, new Vector3(-2.1f, 0f, pz), Quaternion.identity, new Vector3(1.1f, 1.15f, 1.1f), buildingMat);
+        }
+        float[] rightPillarZs = { -8.5f, -4.6f, 4.4f, 5.2f, 9.5f };
+        foreach (float pz in rightPillarZs)
+        {
+            PlaceBuildingFbx("pillar-stone.fbx", wallsParent, new Vector3(2.1f, 0f, pz), Quaternion.identity, new Vector3(1.1f, 1.15f, 1.1f), buildingMat);
+        }
+        PlaceBuildingFbx("lantern.fbx", wallsParent, new Vector3(2.55f, 0f, -3.5f), Quaternion.Euler(0f, -90f, 0f), Vector3.one * 1.15f, buildingMat);
+        PlaceBuildingFbx("lantern.fbx", wallsParent, new Vector3(2.55f, 0f, 2.2f), Quaternion.Euler(0f, -90f, 0f), Vector3.one * 1.15f, buildingMat);
+        PlaceBuildingFbx("lantern.fbx", wallsParent, new Vector3(-2.55f, 0f, 6.2f), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 1.15f, buildingMat);
+
+        // B. Arched Stone & Wood Bridge crossing the canal at Z = 7.6 (behind the dam)
+        BuildArchedBridge(bridgeParent, new Vector3(0f, 0f, 7.6f), buildingMat);
+
+        // C. Cozy Village Cottages, Fences, Market Props & Background Windmill
+        BuildCottage(villageParent, "Cottage_RightFront", new Vector3(5.6f, 0f, -1.6f), -96f, 1.35f, buildingMat, true);
+        BuildCottage(villageParent, "Cottage_RightBack", new Vector3(6.2f, 0f, 4.5f), -112f, 1.4f, buildingMat, false);
+        BuildCottage(villageParent, "Cottage_LeftMid", new Vector3(-6.9f, 0f, 0.8f), 86f, 1.35f, buildingMat, true);
+        BuildCottage(villageParent, "Cottage_LeftBack", new Vector3(-6.1f, 0f, 8.4f), 125f, 1.35f, buildingMat, false);
+
+        // Landmark Windmill & Village Details
+        PlaceBuildingFbx("windmill.fbx", villageParent, new Vector3(5.8f, 0f, 11.2f), Quaternion.Euler(0f, -145f, 0f), Vector3.one * 1.65f, buildingMat);
+        PlaceBuildingFbx("fountain-round.fbx", villageParent, new Vector3(4.1f, 0f, 1.6f), Quaternion.identity, Vector3.one * 1.1f, buildingMat);
+        PlaceBuildingFbx("stall-green.fbx", villageParent, new Vector3(3.6f, 0f, -4.4f), Quaternion.Euler(0f, -70f, 0f), Vector3.one * 1.2f, buildingMat);
+        PlaceBuildingFbx("stall-red.fbx", villageParent, new Vector3(3.8f, 0f, -6.2f), Quaternion.Euler(0f, -55f, 0f), Vector3.one * 1.2f, buildingMat);
+        PlaceBuildingFbx("cart.fbx", villageParent, new Vector3(4.5f, 0f, 0.2f), Quaternion.Euler(0f, 25f, 0f), Vector3.one * 1.15f, buildingMat);
+        PlaceBuildingFbx("cart-high.fbx", villageParent, new Vector3(-5.2f, 0f, -5.8f), Quaternion.Euler(0f, 145f, 0f), Vector3.one * 1.15f, buildingMat);
+
+        // Wooden fences framing right riverbank & left cottage yard (well clear of WheelSlots)
+        for (float fz = -7.5f; fz <= -4.5f; fz += 1.2f)
+        {
+            PlaceBuildingFbx("fence.fbx", villageParent, new Vector3(2.85f, 0f, fz), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 1.15f, buildingMat);
+        }
+        for (float fz = 2.6f; fz <= 6.2f; fz += 1.2f)
+        {
+            PlaceBuildingFbx("fence.fbx", villageParent, new Vector3(3.05f, 0f, fz), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 1.15f, buildingMat);
+        }
+        for (float fz = -2.2f; fz <= 3.6f; fz += 1.2f)
+        {
+            PlaceBuildingFbx("fence.fbx", villageParent, new Vector3(-5.25f, 0f, fz), Quaternion.Euler(0f, 90f, 0f), Vector3.one * 1.15f, buildingMat);
+        }
+
+        // D. Dense Stylized Nature: Trees, Bushes, Rocks, Flowers & Grass Clusters
+        PopulateNatureProps(natureParent, natureMats);
+
+        AssetDatabase.SaveAssets();
+    }
+
+    private static NatureMaterialSet CreateOrUpdateNatureMaterials(Shader urpLit)
+    {
+        NatureMaterialSet set = new NatureMaterialSet();
+
+        set.bark = GetOrCreateURPMaterial($"{ArtMaterialsDir}/Nature_Bark_URP.mat", urpLit);
+        ConfigureURPLitMaterial(
+            set.bark,
+            Color.white,
+            AssetDatabase.LoadAssetAtPath<Texture2D>($"{NatureTexDir}/Bark_NormalTree.png"),
+            0f, 0.10f, null,
+            AssetDatabase.LoadAssetAtPath<Texture2D>($"{NatureTexDir}/Bark_NormalTree_Normal.png"));
+
+        set.twistedBark = GetOrCreateURPMaterial($"{ArtMaterialsDir}/Nature_TwistedBark_URP.mat", urpLit);
+        ConfigureURPLitMaterial(
+            set.twistedBark,
+            Color.white,
+            AssetDatabase.LoadAssetAtPath<Texture2D>($"{NatureTexDir}/Bark_TwistedTree.png"),
+            0f, 0.10f, null,
+            AssetDatabase.LoadAssetAtPath<Texture2D>($"{NatureTexDir}/Bark_TwistedTree_Normal.png"));
+
+        set.leaves = GetOrCreateURPMaterial($"{ArtMaterialsDir}/Nature_Leaves_URP.mat", urpLit);
+        ConfigureURPLitMaterial(
+            set.leaves,
+            new Color(0.92f, 1.0f, 0.88f, 1f),
+            AssetDatabase.LoadAssetAtPath<Texture2D>($"{NatureTexDir}/Leaves_NormalTree_C.png"),
+            0f, 0.12f, null, null, true, 0.45f, true);
+
+        set.pineLeaves = GetOrCreateURPMaterial($"{ArtMaterialsDir}/Nature_PineLeaves_URP.mat", urpLit);
+        ConfigureURPLitMaterial(
+            set.pineLeaves,
+            new Color(0.88f, 0.98f, 0.88f, 1f),
+            AssetDatabase.LoadAssetAtPath<Texture2D>($"{NatureTexDir}/Leaf_Pine_C.png"),
+            0f, 0.10f, null, null, true, 0.45f, true);
+
+        set.twistedLeaves = GetOrCreateURPMaterial($"{ArtMaterialsDir}/Nature_TwistedLeaves_URP.mat", urpLit);
+        ConfigureURPLitMaterial(
+            set.twistedLeaves,
+            new Color(0.95f, 1.0f, 0.86f, 1f),
+            AssetDatabase.LoadAssetAtPath<Texture2D>($"{NatureTexDir}/Leaves_TwistedTree_C.png"),
+            0f, 0.12f, null, null, true, 0.45f, true);
+
+        set.grass = GetOrCreateURPMaterial($"{ArtMaterialsDir}/Nature_Grass_URP.mat", urpLit);
+        ConfigureURPLitMaterial(
+            set.grass,
+            new Color(0.90f, 1.0f, 0.85f, 1f),
+            AssetDatabase.LoadAssetAtPath<Texture2D>($"{NatureTexDir}/Grass.png"),
+            0f, 0.08f, null, null, true, 0.38f, true);
+
+        set.flowers = GetOrCreateURPMaterial($"{ArtMaterialsDir}/Nature_Flowers_URP.mat", urpLit);
+        ConfigureURPLitMaterial(
+            set.flowers,
+            Color.white,
+            AssetDatabase.LoadAssetAtPath<Texture2D>($"{NatureTexDir}/Flowers.png"),
+            0f, 0.12f, null, null, true, 0.40f, true);
+
+        set.rocks = GetOrCreateURPMaterial($"{ArtMaterialsDir}/Nature_Rocks_URP.mat", urpLit);
+        ConfigureURPLitMaterial(
+            set.rocks,
+            Color.white,
+            AssetDatabase.LoadAssetAtPath<Texture2D>($"{NatureTexDir}/Rocks_Diffuse.png"),
+            0f, 0.15f);
+
+        set.pathRocks = GetOrCreateURPMaterial($"{ArtMaterialsDir}/Nature_PathRocks_URP.mat", urpLit);
+        ConfigureURPLitMaterial(
+            set.pathRocks,
+            Color.white,
+            AssetDatabase.LoadAssetAtPath<Texture2D>($"{NatureTexDir}/PathRocks_Diffuse.png"),
+            0f, 0.15f);
+
+        set.mushrooms = GetOrCreateURPMaterial($"{ArtMaterialsDir}/Nature_Mushrooms_URP.mat", urpLit);
+        ConfigureURPLitMaterial(
+            set.mushrooms,
+            Color.white,
+            AssetDatabase.LoadAssetAtPath<Texture2D>($"{NatureTexDir}/Mushrooms.png"),
+            0f, 0.18f);
+
+        return set;
+    }
+
+    private static void BuildCottage(Transform parent, string name, Vector3 pos, float rotY, float scale, Material mat, bool woodStyle)
+    {
+        GameObject cottage = new GameObject(name);
+        cottage.transform.SetParent(parent, false);
+        cottage.transform.position = pos;
+        cottage.transform.rotation = Quaternion.Euler(0f, rotY, 0f);
+        cottage.transform.localScale = Vector3.one * scale;
+
+        string doorWall = woodStyle ? "wall-wood-door.fbx" : "wall-door.fbx";
+        string winWall = woodStyle ? "wall-wood-window-shutters.fbx" : "wall-window-shutters.fbx";
+        string sideWall = woodStyle ? "wall-wood-detail-cross.fbx" : "wall-detail-cross.fbx";
+        string backWall = woodStyle ? "wall-wood.fbx" : "wall.fbx";
+
+        // 2x2 modular cottage walls
+        PlaceBuildingFbx(doorWall, cottage.transform, new Vector3(-0.5f, 0f, 0.5f), Quaternion.identity, Vector3.one, mat, true);
+        PlaceBuildingFbx(winWall, cottage.transform, new Vector3(0.5f, 0f, 0.5f), Quaternion.identity, Vector3.one, mat, true);
+        PlaceBuildingFbx(backWall, cottage.transform, new Vector3(-0.5f, 0f, -0.5f), Quaternion.Euler(0f, 180f, 0f), Vector3.one, mat, true);
+        PlaceBuildingFbx(winWall, cottage.transform, new Vector3(0.5f, 0f, -0.5f), Quaternion.Euler(0f, 180f, 0f), Vector3.one, mat, true);
+
+        PlaceBuildingFbx(sideWall, cottage.transform, new Vector3(-1.0f, 0f, 0f), Quaternion.Euler(0f, -90f, 0f), Vector3.one, mat, true);
+        PlaceBuildingFbx(sideWall, cottage.transform, new Vector3(1.0f, 0f, 0f), Quaternion.Euler(0f, 90f, 0f), Vector3.one, mat, true);
+
+        // Pitched gable roof + chimney
+        PlaceBuildingFbx("roof-high-gable.fbx", cottage.transform, new Vector3(-0.5f, 1.0f, 0f), Quaternion.Euler(0f, 90f, 0f), new Vector3(1.1f, 1.15f, 1.1f), mat, true);
+        PlaceBuildingFbx("roof-high-gable.fbx", cottage.transform, new Vector3(0.5f, 1.0f, 0f), Quaternion.Euler(0f, 90f, 0f), new Vector3(1.1f, 1.15f, 1.1f), mat, true);
+        PlaceBuildingFbx("roof-high-gable-end.fbx", cottage.transform, new Vector3(-1.0f, 1.0f, 0f), Quaternion.Euler(0f, -90f, 0f), new Vector3(1.1f, 1.15f, 1.1f), mat, true);
+        PlaceBuildingFbx("roof-high-gable-end.fbx", cottage.transform, new Vector3(1.0f, 1.0f, 0f), Quaternion.Euler(0f, 90f, 0f), new Vector3(1.1f, 1.15f, 1.1f), mat, true);
+        PlaceBuildingFbx("chimney.fbx", cottage.transform, new Vector3(0.45f, 1.55f, -0.25f), Quaternion.identity, Vector3.one * 1.05f, mat, true);
+    }
+
+    private static void BuildArchedBridge(Transform parent, Vector3 centerPos, Material mat)
+    {
+        GameObject bridge = new GameObject("CanalBridge");
+        bridge.transform.SetParent(parent, false);
+        bridge.transform.position = centerPos;
+
+        // Stone arches spanning the canal
+        PlaceBuildingFbx("wall-arch.fbx", bridge.transform, new Vector3(-1.1f, 0f, 0.65f), Quaternion.identity, new Vector3(1.25f, 1.05f, 0.85f), mat, true);
+        PlaceBuildingFbx("wall-arch.fbx", bridge.transform, new Vector3(1.1f, 0f, 0.65f), Quaternion.identity, new Vector3(1.25f, 1.05f, 0.85f), mat, true);
+        PlaceBuildingFbx("wall-arch.fbx", bridge.transform, new Vector3(-1.1f, 0f, -0.65f), Quaternion.identity, new Vector3(1.25f, 1.05f, 0.85f), mat, true);
+        PlaceBuildingFbx("wall-arch.fbx", bridge.transform, new Vector3(1.1f, 0f, -0.65f), Quaternion.identity, new Vector3(1.25f, 1.05f, 0.85f), mat, true);
+
+        // Wooden plank deck across the canal
+        for (float x = -2.0f; x <= 2.0f; x += 1.0f)
+        {
+            PlaceBuildingFbx("planks.fbx", bridge.transform, new Vector3(x, 0.92f, 0f), Quaternion.Euler(0f, 90f, 0f), new Vector3(1.5f, 1.0f, 1.05f), mat, true);
+            PlaceBuildingFbx("fence.fbx", bridge.transform, new Vector3(x, 0.98f, 0.72f), Quaternion.identity, Vector3.one * 1.0f, mat, true);
+            PlaceBuildingFbx("fence.fbx", bridge.transform, new Vector3(x, 0.98f, -0.72f), Quaternion.identity, Vector3.one * 1.0f, mat, true);
+        }
+
+        // Stone stairs on both banks
+        PlaceBuildingFbx("stairs-wide-stone.fbx", bridge.transform, new Vector3(-2.85f, 0f, 0f), Quaternion.Euler(0f, 90f, 0f), new Vector3(1.45f, 0.95f, 1.1f), mat, true);
+        PlaceBuildingFbx("stairs-wide-stone.fbx", bridge.transform, new Vector3(2.85f, 0f, 0f), Quaternion.Euler(0f, -90f, 0f), new Vector3(1.45f, 0.95f, 1.1f), mat, true);
+    }
+
+    private static void PopulateNatureProps(Transform parent, NatureMaterialSet mats)
+    {
+        string[] deciduousTrees = { "CommonTree_1.fbx", "CommonTree_2.fbx", "CommonTree_3.fbx", "CommonTree_4.fbx", "CommonTree_5.fbx" };
+        string[] pineTrees = { "Pine_1.fbx", "Pine_2.fbx", "Pine_3.fbx", "Pine_4.fbx", "Pine_5.fbx" };
+        string[] bushes = { "Bush_Common.fbx", "Bush_Common_Flowers.fbx" };
+        string[] rocks = { "Rock_Medium_1.fbx", "Rock_Medium_2.fbx", "Rock_Medium_3.fbx", "Pebble_Round_1.fbx", "Pebble_Round_3.fbx" };
+        string[] grasses = { "Grass_Common_Short.fbx", "Grass_Common_Tall.fbx", "Grass_Wispy_Short.fbx", "Clover_1.fbx" };
+        string[] flowers = { "Flower_3_Group.fbx", "Flower_4_Group.fbx", "Fern_1.fbx" };
+
+        // Hand-placed hero framing trees along left/right riverbanks and behind the dam
+        Vector3[] heroTreePositions =
+        {
+            // Right bank framing
+            new Vector3(4.8f, 0f, -8.2f),
+            new Vector3(8.4f, 0f, -5.0f),
+            new Vector3(9.2f, 0f, -0.8f),
+            new Vector3(8.8f, 0f, 3.2f),
+            new Vector3(9.6f, 0f, 7.8f),
+            new Vector3(4.0f, 0f, 9.8f),
+            // Left bank framing (well clear of WheelSlot colliders)
+            new Vector3(-5.6f, 0f, -8.0f),
+            new Vector3(-8.8f, 0f, -4.5f),
+            new Vector3(-9.5f, 0f, -0.5f),
+            new Vector3(-9.2f, 0f, 4.2f),
+            new Vector3(-4.2f, 0f, 9.6f),
+            new Vector3(-9.4f, 0f, 10.2f),
+            // Lush forest backdrop behind the dam & bridge
+            new Vector3(-12.5f, 0f, 13.5f),
+            new Vector3(-8.2f, 0f, 14.0f),
+            new Vector3(-4.0f, 0f, 13.8f),
+            new Vector3(-0.6f, 0f, 15.2f),
+            new Vector3(2.8f, 0f, 14.2f),
+            new Vector3(8.5f, 0f, 14.5f),
+            new Vector3(12.2f, 0f, 13.0f),
+            new Vector3(-14.0f, 0f, 18.0f),
+            new Vector3(-9.5f, 0f, 18.5f),
+            new Vector3(-5.0f, 0f, 17.8f),
+            new Vector3(0.5f, 0f, 18.8f),
+            new Vector3(5.2f, 0f, 18.0f),
+            new Vector3(10.0f, 0f, 18.5f),
+            new Vector3(14.2f, 0f, 17.5f),
+            new Vector3(-11.5f, 0f, 22.5f),
+            new Vector3(-6.0f, 0f, 22.0f),
+            new Vector3(-1.0f, 0f, 23.0f),
+            new Vector3(4.5f, 0f, 22.5f),
+            new Vector3(11.0f, 0f, 22.0f),
+            // Outer valley trees
+            new Vector3(-13.2f, 0f, -2.5f),
+            new Vector3(-12.8f, 0f, 5.5f),
+            new Vector3(13.0f, 0f, -3.0f),
+            new Vector3(12.8f, 0f, 5.2f)
+        };
+
+        System.Random rng = new System.Random(241990);
+
+        for (int i = 0; i < heroTreePositions.Length; i++)
+        {
+            bool usePine = (i % 3 == 0) || heroTreePositions[i].z > 13.5f;
+            string fbx = usePine
+                ? pineTrees[rng.Next(pineTrees.Length)]
+                : deciduousTrees[rng.Next(deciduousTrees.Length)];
+            float s = (float)(0.85 + rng.NextDouble() * 0.45);
+            float ry = (float)(rng.NextDouble() * 360.0);
+            PlaceNatureFbx(fbx, parent, heroTreePositions[i], Quaternion.Euler(0f, ry, 0f), Vector3.one * s, mats);
+        }
+
+        // Bushes tucked along banks, cottages, and dam shoulders
+        int bushCount = 0;
+        for (int attempt = 0; attempt < 160 && bushCount < 38; attempt++)
+        {
+            float x = (float)(-12.5 + rng.NextDouble() * 25.0);
+            float z = (float)(-9.5 + rng.NextDouble() * 24.0);
+            if (IsInProtectedZone(x, z, 2.35f)) continue;
+
+            string fbx = bushes[rng.Next(bushes.Length)];
+            float s = (float)(0.75 + rng.NextDouble() * 0.55);
+            float ry = (float)(rng.NextDouble() * 360.0);
+            PlaceNatureFbx(fbx, parent, new Vector3(x, 0f, z), Quaternion.Euler(0f, ry, 0f), Vector3.one * s, mats);
+            bushCount++;
+        }
+
+        // Rocks & boulders lining the canal shoulders and dam abutments
+        Vector3[] bankRocks =
+        {
+            new Vector3(2.45f, 0f, -7.2f), new Vector3(2.5f, 0f, -1.8f), new Vector3(2.45f, 0f, 3.8f),
+            new Vector3(2.6f, 0f, 5.6f), new Vector3(2.5f, 0f, 9.8f),
+            new Vector3(-2.55f, 0f, -6.5f), new Vector3(-2.55f, 0f, 5.6f), new Vector3(-2.55f, 0f, 9.4f)
+        };
+        foreach (Vector3 rp in bankRocks)
+        {
+            string fbx = rocks[rng.Next(3)];
+            float s = (float)(0.65 + rng.NextDouble() * 0.45);
+            PlaceNatureFbx(fbx, parent, rp, Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), Vector3.one * s, mats);
+        }
+
+        int rockCount = 0;
+        for (int attempt = 0; attempt < 100 && rockCount < 22; attempt++)
+        {
+            float x = (float)(-11.5 + rng.NextDouble() * 23.0);
+            float z = (float)(-9.0 + rng.NextDouble() * 22.0);
+            if (IsInProtectedZone(x, z, 2.3f)) continue;
+
+            string fbx = rocks[rng.Next(rocks.Length)];
+            float s = (float)(0.55 + rng.NextDouble() * 0.55);
+            PlaceNatureFbx(fbx, parent, new Vector3(x, 0f, z), Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), Vector3.one * s, mats);
+            rockCount++;
+        }
+
+        // Dense grass & flower clusters across the meadow so there is zero empty flat ground
+        int grassCount = 0;
+        for (int attempt = 0; attempt < 300 && grassCount < 95; attempt++)
+        {
+            float x = (float)(-12.0 + rng.NextDouble() * 24.0);
+            float z = (float)(-9.5 + rng.NextDouble() * 24.5);
+            if (Mathf.Abs(x) < 2.25f) continue; // keep out of river water
+            if (IsNearAnyWheelSlot(x, z, WheelSlotClearRadius)) continue;
+            if (IsInCottageFootprint(x, z)) continue;
+
+            bool useFlower = (attempt % 4 == 0);
+            string fbx = useFlower ? flowers[rng.Next(flowers.Length)] : grasses[rng.Next(grasses.Length)];
+            float s = (float)(0.85 + rng.NextDouble() * 0.65);
+            PlaceNatureFbx(fbx, parent, new Vector3(x, 0f, z), Quaternion.Euler(0f, (float)(rng.NextDouble() * 360.0), 0f), Vector3.one * s, mats);
+            grassCount++;
+        }
+    }
+
+    private static bool IsNearAnyWheelSlot(float x, float z, float clearRadius)
+    {
+        float[] wheelZs = { -3.2f, -0.2f, 2.8f };
+        Vector2 p = new Vector2(x, z);
+        foreach (float wz in wheelZs)
+        {
+            // Keep clear radius around both the WheelSlot center (-2.3, wz) and the wheel mesh (-1.2, wz)
+            if (Vector2.Distance(p, new Vector2(-2.3f, wz)) < clearRadius) return true;
+            if (Vector2.Distance(p, new Vector2(-1.2f, wz)) < clearRadius) return true;
+        }
+        return false;
+    }
+
+    private static bool IsInProtectedZone(float x, float z, float riverMargin)
+    {
+        // Keep river channel clear
+        if (Mathf.Abs(x) < riverMargin) return true;
+        // Keep 2.5u clear radius around all 3 WheelSlots and their wooden wheels
+        if (IsNearAnyWheelSlot(x, z, WheelSlotClearRadius)) return true;
+        // Keep bridge approaches clear
+        if (Mathf.Abs(x) < 4.2f && z > 6.0f && z < 9.2f) return true;
+        // Keep cottages & village square clear
+        if (IsInCottageFootprint(x, z)) return true;
+        return false;
+    }
+
+    private static bool IsInCottageFootprint(float x, float z)
+    {
+        // Right Front Cottage (5.6, -1.6)
+        if (Vector2.Distance(new Vector2(x, z), new Vector2(5.6f, -1.6f)) < 2.6f) return true;
+        // Right Back Cottage (6.2, 4.5)
+        if (Vector2.Distance(new Vector2(x, z), new Vector2(6.2f, 4.5f)) < 2.6f) return true;
+        // Left Mid Cottage (-6.9, 0.8)
+        if (Vector2.Distance(new Vector2(x, z), new Vector2(-6.9f, 0.8f)) < 2.6f) return true;
+        // Left Back Cottage (-6.1, 8.4)
+        if (Vector2.Distance(new Vector2(x, z), new Vector2(-6.1f, 8.4f)) < 2.6f) return true;
+        // Windmill (5.8, 11.2)
+        if (Vector2.Distance(new Vector2(x, z), new Vector2(5.8f, 11.2f)) < 2.4f) return true;
+        // Fountain (4.1, 1.6)
+        if (Vector2.Distance(new Vector2(x, z), new Vector2(4.1f, 1.6f)) < 1.6f) return true;
+        return false;
+    }
+
+    private static GameObject PlaceBuildingFbx(
+        string fbxName,
+        Transform parent,
+        Vector3 position,
+        Quaternion rotation,
+        Vector3 scale,
+        Material buildingMat,
+        bool localSpace = false)
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{BuildingsFbxDir}/{fbxName}");
+        if (prefab == null) return null;
+
+        GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+        if (inst == null) inst = Object.Instantiate(prefab, parent);
+
+        if (localSpace)
+        {
+            inst.transform.localPosition = position;
+            inst.transform.localRotation = rotation;
+            inst.transform.localScale = scale;
+        }
+        else
+        {
+            inst.transform.position = position;
+            inst.transform.rotation = rotation;
+            inst.transform.localScale = scale;
+        }
+
+        foreach (Collider col in inst.GetComponentsInChildren<Collider>(true))
+        {
+            Object.DestroyImmediate(col);
+        }
+
+        if (buildingMat != null)
+        {
+            foreach (Renderer r in inst.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] mats = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < mats.Length; i++) mats[i] = buildingMat;
+                r.sharedMaterials = mats;
+            }
+        }
+        return inst;
+    }
+
+    private static GameObject PlaceNatureFbx(
+        string fbxName,
+        Transform parent,
+        Vector3 position,
+        Quaternion rotation,
+        Vector3 scale,
+        NatureMaterialSet natureMats)
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{NatureFbxDir}/{fbxName}");
+        if (prefab == null) return null;
+
+        GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+        if (inst == null) inst = Object.Instantiate(prefab, parent);
+
+        inst.transform.position = position;
+        inst.transform.rotation = rotation;
+        inst.transform.localScale = scale;
+
+        foreach (Collider col in inst.GetComponentsInChildren<Collider>(true))
+        {
+            Object.DestroyImmediate(col);
+        }
+
+        string lowerFbx = fbxName.ToLowerInvariant();
+        foreach (Renderer r in inst.GetComponentsInChildren<Renderer>(true))
+        {
+            Material[] orig = r.sharedMaterials;
+            Material[] mapped = new Material[orig.Length];
+            for (int i = 0; i < orig.Length; i++)
+            {
+                string matName = (orig[i] != null ? orig[i].name : string.Empty).ToLowerInvariant();
+                mapped[i] = ResolveNatureMaterial(lowerFbx, matName, natureMats);
+            }
+            r.sharedMaterials = mapped;
+        }
+
+        return inst;
+    }
+
+    private static Material ResolveNatureMaterial(string lowerFbx, string matName, NatureMaterialSet mats)
+    {
+        if (matName.Contains("bark") || matName.Contains("wood") || matName.Contains("trunk"))
+            return lowerFbx.Contains("twisted") ? mats.twistedBark : mats.bark;
+
+        if (matName.Contains("pine") || lowerFbx.Contains("pine"))
+            return mats.pineLeaves;
+
+        if (matName.Contains("leaf") || matName.Contains("leaves") || matName.Contains("foliage") || matName.Contains("bush"))
+            return lowerFbx.Contains("twisted") ? mats.twistedLeaves : mats.leaves;
+
+        if (matName.Contains("flower") || matName.Contains("petal"))
+            return mats.flowers;
+
+        if (matName.Contains("grass") || matName.Contains("clover") || matName.Contains("fern") || matName.Contains("plant"))
+            return mats.grass;
+
+        if (matName.Contains("path"))
+            return mats.pathRocks;
+
+        if (matName.Contains("rock") || matName.Contains("pebble") || matName.Contains("stone"))
+            return mats.rocks;
+
+        if (matName.Contains("mushroom"))
+            return mats.mushrooms;
+
+        // Fallback by FBX filename
+        if (lowerFbx.Contains("flower") || lowerFbx.Contains("petal")) return mats.flowers;
+        if (lowerFbx.Contains("grass") || lowerFbx.Contains("clover") || lowerFbx.Contains("fern") || lowerFbx.Contains("plant")) return mats.grass;
+        if (lowerFbx.Contains("rockpath")) return mats.pathRocks;
+        if (lowerFbx.Contains("rock") || lowerFbx.Contains("pebble")) return mats.rocks;
+        if (lowerFbx.Contains("mushroom")) return mats.mushrooms;
+        if (lowerFbx.Contains("bush")) return mats.leaves;
+        return mats.bark;
+    }
+
+    // =========================================================================
+    // 3. FLATTERING 3/4 CAMERA ANGLE
+    // =========================================================================
+
+    private static void ConfigureFlatteringCameraAngle()
+    {
+        Camera cam = Camera.main;
+        if (cam != null)
+        {
+            cam.transform.position = new Vector3(2.8f, 6.2f, -10.8f);
+            cam.transform.LookAt(new Vector3(-0.4f, 1.3f, 2.5f));
+            cam.fieldOfView = 55f;
+            cam.clearFlags = CameraClearFlags.Skybox;
+            EditorUtility.SetDirty(cam.transform);
+            EditorUtility.SetDirty(cam);
+        }
+
+        // Gently orient WheelSlot world-space labels toward the 3/4 camera angle
+        foreach (WaterWheelSlot slot in Object.FindObjectsByType<WaterWheelSlot>(FindObjectsSortMode.None))
+        {
+            Transform labelCanvas = slot.transform.Find("WorldLabelCanvas");
+            if (labelCanvas != null && cam != null)
+            {
+                labelCanvas.rotation = cam.transform.rotation;
+                EditorUtility.SetDirty(labelCanvas);
+            }
+        }
+    }
+
+    // =========================================================================
+    // 4. POLISH: CLEAR WHEELSLOTS, FLOATING WHEEL LABELS & TOP HUD READABILITY
+    // =========================================================================
+
+    private static void ClearPropsAroundWheelSlots(float clearRadius)
+    {
+        GameObject villageRoot = GameObject.Find(VillageRootName);
+        if (villageRoot == null) return;
+
+        WaterWheelSlot[] slots = Object.FindObjectsByType<WaterWheelSlot>(FindObjectsSortMode.None);
+        if (slots.Length == 0) return;
+
+        // Collect 2D (XZ) centers for each WheelSlot and its wheel mesh
+        var centers = new System.Collections.Generic.List<Vector2>();
+        foreach (var slot in slots)
+        {
+            Vector3 sp = slot.transform.position;
+            centers.Add(new Vector2(sp.x, sp.z));
+            Transform t1 = slot.transform.Find("Tier1_WoodWheel");
+            if (t1 != null)
+            {
+                Vector3 wp = t1.position;
+                centers.Add(new Vector2(wp.x, wp.z));
+            }
+        }
+
+        Transform natureGroup = villageRoot.transform.Find("NatureProps");
+        if (natureGroup != null)
+        {
+            for (int i = natureGroup.childCount - 1; i >= 0; i--)
+            {
+                Transform child = natureGroup.GetChild(i);
+                Vector2 cp = new Vector2(child.position.x, child.position.z);
+                if (centers.Any(c => Vector2.Distance(cp, c) < clearRadius))
+                {
+                    Object.DestroyImmediate(child.gameObject);
+                }
+            }
+        }
+    }
+
+    private static void PolishFloatingWheelLabels()
+    {
+        Sprite pillSprite = LoadOrConfigureSlicedSprite(KenneyPillSpritePath, new Vector4(24, 24, 24, 24));
+        Camera cam = Camera.main;
+
+        WaterWheelSlot[] slots = Object.FindObjectsByType<WaterWheelSlot>(FindObjectsSortMode.None);
+        foreach (WaterWheelSlot slot in slots)
+        {
+            Transform wCanvasTr = slot.transform.Find("WorldLabelCanvas");
+            if (wCanvasTr == null) continue;
+
+            // Position neatly slightly above and to the left (bank side) of each wheel so labels never overlap
+            wCanvasTr.localPosition = new Vector3(-1.35f, 1.55f, 0f);
+            wCanvasTr.localScale = Vector3.one * 0.0068f;
+            if (cam != null)
+            {
+                wCanvasTr.rotation = cam.transform.rotation;
+            }
+            else
+            {
+                wCanvasTr.localRotation = Quaternion.Euler(22f, -14f, 0f);
+            }
+
+            RectTransform canvasRt = wCanvasTr.GetComponent<RectTransform>();
+            if (canvasRt != null)
+            {
+                canvasRt.sizeDelta = new Vector2(310f, 92f);
+            }
+
+            // Ensure dark semi-transparent rounded background pill behind the text (non-blocking)
+            Transform bgTr = wCanvasTr.Find("LabelBackground");
+            Image bgImg;
+            if (bgTr == null)
+            {
+                GameObject bgObj = new GameObject("LabelBackground");
+                bgObj.transform.SetParent(wCanvasTr, false);
+                bgObj.transform.SetAsFirstSibling();
+                bgImg = bgObj.AddComponent<Image>();
+            }
+            else
+            {
+                bgTr.SetAsFirstSibling();
+                bgImg = bgTr.GetComponent<Image>() ?? bgTr.gameObject.AddComponent<Image>();
+            }
+
+            StretchFull(bgImg.rectTransform);
+            if (pillSprite != null)
+            {
+                bgImg.sprite = pillSprite;
+                bgImg.type = Image.Type.Sliced;
+            }
+            bgImg.color = new Color(0.05f, 0.09f, 0.16f, 0.84f);
+            bgImg.raycastTarget = false;
+            EditorUtility.SetDirty(bgImg);
+
+            // Style PriceLabel text with crisp outline & drop shadow
+            Transform labelTr = wCanvasTr.Find("PriceLabel");
+            if (labelTr != null && labelTr.TryGetComponent<Text>(out Text txt))
+            {
+                txt.fontSize = 24;
+                txt.fontStyle = FontStyle.Bold;
+                txt.color = Color.white;
+                txt.alignment = TextAnchor.MiddleCenter;
+                txt.resizeTextForBestFit = true;
+                txt.resizeTextMinSize = 15;
+                txt.resizeTextMaxSize = 25;
+                txt.raycastTarget = false;
+
+                RectTransform txtRt = txt.rectTransform;
+                txtRt.anchorMin = Vector2.zero;
+                txtRt.anchorMax = Vector2.one;
+                txtRt.offsetMin = new Vector2(14f, 8f);
+                txtRt.offsetMax = new Vector2(-14f, -8f);
+
+                ApplyTextOutlineAndShadow(txt.gameObject, new Color(0f, 0f, 0f, 0.85f), new Color(0f, 0f, 0f, 0.70f));
+                EditorUtility.SetDirty(txt);
+            }
+
+            EditorUtility.SetDirty(wCanvasTr);
+        }
+    }
+
+    private static void PolishTopHUDReadability()
+    {
+        GameObject hud = GameObject.Find("GameplayHUD");
+        if (hud == null)
+        {
+            UIManager ui = Object.FindFirstObjectByType<UIManager>();
+            if (ui != null) hud = ui.gameplayHudPanel;
+        }
+        if (hud == null) return;
+
+        Sprite pillSprite = LoadOrConfigureSlicedSprite(KenneyPillSpritePath, new Vector4(24, 24, 24, 24));
+        Sprite borderSprite = LoadOrConfigureSlicedSprite(KenneyBorderSpritePath, new Vector4(24, 24, 24, 24));
+
+        // 1. Main dark semi-transparent rounded top HUD backing bar
+        Transform barTr = hud.transform.Find(TopHudBackingName);
+        GameObject barObj;
+        if (barTr == null)
+        {
+            barObj = new GameObject(TopHudBackingName);
+            barObj.transform.SetParent(hud.transform, false);
+        }
+        else
+        {
+            barObj = barTr.gameObject;
+        }
+        barObj.transform.SetAsFirstSibling();
+
+        Image barImg = barObj.GetComponent<Image>() ?? barObj.AddComponent<Image>();
+        RectTransform barRt = barImg.rectTransform;
+        barRt.anchorMin = new Vector2(0f, 1f);
+        barRt.anchorMax = new Vector2(1f, 1f);
+        barRt.pivot = new Vector2(0.5f, 1f);
+        barRt.anchoredPosition = new Vector2(0f, -14f);
+        barRt.sizeDelta = new Vector2(-32f, 232f);
+
+        if (pillSprite != null)
+        {
+            barImg.sprite = pillSprite;
+            barImg.type = Image.Type.Sliced;
+        }
+        barImg.color = new Color(0.05f, 0.09f, 0.16f, 0.72f);
+        barImg.raycastTarget = false;
+        EditorUtility.SetDirty(barImg);
+
+        // 2. Subtle nested dark pills behind StageTitle, Money/Income, and Water Quality
+        CreateOrUpdateHudSubPill(
+            barObj.transform,
+            "StageTitlePill",
+            new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+            new Vector2(0f, -44f), new Vector2(540f, 56f),
+            borderSprite ?? pillSprite,
+            new Color(0.08f, 0.16f, 0.28f, 0.78f));
+
+        CreateOrUpdateHudSubPill(
+            barObj.transform,
+            "EconomyPill",
+            new Vector2(0f, 1f), new Vector2(0f, 1f),
+            new Vector2(248f, -152f), new Vector2(456f, 134f),
+            pillSprite,
+            new Color(0.03f, 0.07f, 0.12f, 0.58f));
+
+        CreateOrUpdateHudSubPill(
+            barObj.transform,
+            "WaterQualityPill",
+            new Vector2(1f, 1f), new Vector2(1f, 1f),
+            new Vector2(-202f, -142f), new Vector2(368f, 114f),
+            pillSprite,
+            new Color(0.03f, 0.07f, 0.12f, 0.58f));
+
+        // 3. Add crisp outline & drop shadow to top HUD texts for maximum legibility over bright sky/trees
+        string[] topHudTexts = { "StageTitle", "MoneyText", "IncomeRateText", "WQLabel" };
+        foreach (string textName in topHudTexts)
+        {
+            Transform t = hud.transform.Find(textName);
+            if (t != null && t.TryGetComponent<Text>(out Text txt))
+            {
+                txt.fontStyle = FontStyle.Bold;
+                ApplyTextOutlineAndShadow(t.gameObject, new Color(0f, 0f, 0f, 0.75f), new Color(0f, 0f, 0f, 0.65f));
+                EditorUtility.SetDirty(txt);
+            }
+        }
+    }
+
+    private static void CreateOrUpdateHudSubPill(
+        Transform parent,
+        string name,
+        Vector2 anchorMin,
+        Vector2 anchorMax,
+        Vector2 anchoredPos,
+        Vector2 sizeDelta,
+        Sprite sprite,
+        Color color)
+    {
+        Transform existing = parent.Find(name);
+        GameObject obj = existing != null ? existing.gameObject : new GameObject(name);
+        if (existing == null) obj.transform.SetParent(parent, false);
+
+        Image img = obj.GetComponent<Image>() ?? obj.AddComponent<Image>();
+        SetRect(img.rectTransform, anchorMin, anchorMax, anchoredPos, sizeDelta);
+        if (sprite != null)
+        {
+            img.sprite = sprite;
+            img.type = Image.Type.Sliced;
+        }
+        img.color = color;
+        img.raycastTarget = false;
+        EditorUtility.SetDirty(img);
+    }
+
+    private static void ApplyTextOutlineAndShadow(GameObject go, Color outlineColor, Color shadowColor)
+    {
+        Outline outline = go.GetComponent<Outline>() ?? go.AddComponent<Outline>();
+        outline.effectColor = outlineColor;
+        outline.effectDistance = new Vector2(1.5f, -1.5f);
+
+        Shadow shadow = go.GetComponent<Shadow>() ?? go.AddComponent<Shadow>();
+        shadow.effectColor = shadowColor;
+        shadow.effectDistance = new Vector2(0f, -2.5f);
+    }
+
+    private static Sprite LoadOrConfigureSlicedSprite(string assetPath, Vector4 border)
+    {
+        TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+        if (importer != null)
+        {
+            bool needsReimport = importer.textureType != TextureImporterType.Sprite
+                                 || importer.spriteImportMode != SpriteImportMode.Single
+                                 || importer.spriteBorder != border
+                                 || importer.mipmapEnabled;
+            if (needsReimport)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.spriteBorder = border;
+                importer.mipmapEnabled = false;
+                importer.SaveAndReimport();
+            }
+        }
+        return AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
+    }
+
+    // =========================================================================
+    // 5. FULL CONTENT UPGRADE: SPLASH, CREDITS, 10 LEVELS, 4 UPGRADES,
+    //    3 WHEEL EVOLUTIONS & 4 POOLED RIVER DEBRIS TYPES
+    // =========================================================================
+
+    private static void UpgradeGameContentAndUIInScene()
+    {
+        Directory.CreateDirectory("Assets/ScriptableObjects");
+        Directory.CreateDirectory(LevelsFolder);
+
+        GameManager gm = Object.FindFirstObjectByType<GameManager>();
+        UIManager ui = Object.FindFirstObjectByType<UIManager>();
+        ObjectPooler pooler = Object.FindFirstObjectByType<ObjectPooler>();
+        Canvas canvas = Object.FindFirstObjectByType<Canvas>();
+        Font builtinFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (builtinFont == null) builtinFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+        // 1. Create / update 10 LevelStageData ScriptableObjects
+        LevelStageData[] levels = CreateOrUpdateTenLevels();
+
+        // 2. Create / update 4 UpgradeData ScriptableObjects
+        UpgradeData upgWheel = CreateOrLoadAsset<UpgradeData>("Assets/ScriptableObjects/Upgrade_Turbine.asset");
+        upgWheel.upgradeId = "wheel_power";
+        upgWheel.upgradeName = "Water Wheel Speed/Power";
+        upgWheel.description = "+$4/s & +12% spin speed per wheel";
+        upgWheel.upgradeType = UpgradeType.WheelTurbineOutput;
+        upgWheel.baseCost = 80;
+        upgWheel.costGrowth = 1.5f;
+        upgWheel.valuePerLevel = 4f;
+        upgWheel.maxLevel = 10;
+        EditorUtility.SetDirty(upgWheel);
+
+        UpgradeData upgWidth = CreateOrLoadAsset<UpgradeData>("Assets/ScriptableObjects/Upgrade_DamFlow.asset");
+        upgWidth.upgradeId = "canal_width";
+        upgWidth.upgradeName = "Canal Width";
+        upgWidth.description = "+15% total canal income multiplier";
+        upgWidth.upgradeType = UpgradeType.CanalFlowEfficiency;
+        upgWidth.baseCost = 100;
+        upgWidth.costGrowth = 1.55f;
+        upgWidth.valuePerLevel = 0.15f;
+        upgWidth.maxLevel = 10;
+        EditorUtility.SetDirty(upgWidth);
+
+        UpgradeData upgFilter = CreateOrLoadAsset<UpgradeData>("Assets/ScriptableObjects/Upgrade_BioFilter.asset");
+        upgFilter.upgradeId = "river_filter";
+        upgFilter.upgradeName = "River Filter";
+        upgFilter.description = "-12% water pollution rate";
+        upgFilter.upgradeType = UpgradeType.WaterPurifierFilter;
+        upgFilter.baseCost = 90;
+        upgFilter.costGrowth = 1.5f;
+        upgFilter.valuePerLevel = 0.12f;
+        upgFilter.maxLevel = 10;
+        EditorUtility.SetDirty(upgFilter);
+
+        UpgradeData upgValve = CreateOrLoadAsset<UpgradeData>(ValveUpgradeAssetPath);
+        upgValve.upgradeId = "dam_valve";
+        upgValve.upgradeName = "Dam Valve Automation";
+        upgValve.description = "+12% dam boost & -10% slam penalty";
+        upgValve.upgradeType = UpgradeType.DamValveAutomation;
+        upgValve.baseCost = 120;
+        upgValve.costGrowth = 1.55f;
+        upgValve.valuePerLevel = 0.12f;
+        upgValve.maxLevel = 10;
+        EditorUtility.SetDirty(upgValve);
+
+        if (gm != null)
+        {
+            gm.stages = levels;
+            gm.turbineUpgradeData = upgWheel;
+            gm.flowUpgradeData = upgWidth;
+            gm.filterUpgradeData = upgFilter;
+            gm.valveUpgradeData = upgValve;
+
+            RiverDebrisSpawner spawner = gm.GetComponent<RiverDebrisSpawner>();
+            if (spawner == null) spawner = gm.gameObject.AddComponent<RiverDebrisSpawner>();
+            gm.debrisSpawner = spawner;
+            EditorUtility.SetDirty(gm);
+        }
+
+        // 3. Upgrade Splash Screen, Credits Screen, 10-Level Select & 4-Card Shop UI
+        if (ui != null && canvas != null)
+        {
+            UpdateSplashTextOnlyCanalKeeper(ui);
+            BuildOrUpdateCreditsUI(canvas, ui, builtinFont);
+            BuildOrUpdateTenLevelSelectUI(ui, builtinFont);
+            BuildOrUpdateFourUpgradeShopUI(ui, builtinFont);
+            EditorUtility.SetDirty(ui);
+        }
+
+        // 4. Upgrade 3 Visible Wheel Evolution Tiers on WheelSlot_1/2/3
+        UpgradeWheelSlotEvolutionVisuals();
+
+        // 5. Setup 4 Pooled River Debris Templates & Pools in ObjectPooler
+        if (pooler != null)
+        {
+            SetupPooledRiverDebris(pooler);
+            EditorUtility.SetDirty(pooler);
+        }
+
+        // 6. Setup 3-State Dam Gate Animator, Physics Sluice Gate & Spillway VFX
+        SetupDamGateAnimatorAndVfx(gm);
+
+        // 7. Setup Cinemachine Impulse Rig (Brain + CinemachineCamera + Listener + Source)
+        SetupCinemachineImpulseRig(gm);
+
+        // 8. Add SFX Mute Toggle to SettingsPanel (backed by PlayerPrefs)
+        if (ui != null)
+        {
+            BuildOrUpdateSfxMuteToggle(ui, builtinFont);
+            EditorUtility.SetDirty(ui);
+        }
+
+        // 9. Wire DailyChallengeService (REST + Offline Fallback) & Full Cozy Kenney UI Makeover
+        if (gm != null && gm.GetComponent<DailyChallengeService>() == null)
+        {
+            gm.gameObject.AddComponent<DailyChallengeService>();
+        }
+        if (ui != null && canvas != null)
+        {
+            ApplyCozyKenneyUIMakeover(canvas, ui, builtinFont);
+            EditorUtility.SetDirty(ui);
+        }
+
+        AssetDatabase.SaveAssets();
+    }
+
+    private static LevelStageData[] CreateOrUpdateTenLevels()
+    {
+        LevelStageData[] levels = new LevelStageData[10];
+        string[] names =
+        {
+            "Level 1: Village Brook",
+            "Level 2: Old Mill Stream",
+            "Level 3: Mossy Bend",
+            "Level 4: Sunlit Meadow",
+            "Level 5: Stone Gorge",
+            "Level 6: Timber Rapids",
+            "Level 7: Iron Aqueduct",
+            "Level 8: Tranquil Basin",
+            "Level 9: Copper Spillway",
+            "Level 10: Grand Hydro Dam"
+        };
+        double[] starts = { 60, 85, 110, 140, 175, 210, 260, 310, 370, 450 };
+        double[] targets = { 450, 850, 1400, 1900, 2800, 4000, 5600, 6800, 9200, 13000 };
+        float[] drains = { 4.2f, 4.8f, 5.5f, 4.4f, 6.2f, 6.8f, 7.4f, 5.2f, 8.2f, 9.0f };
+        float[] flows = { 0.90f, 1.00f, 1.10f, 0.95f, 1.25f, 1.35f, 1.45f, 1.05f, 1.55f, 1.70f };
+        float[] spawns = { 4.8f, 4.3f, 3.8f, 5.0f, 3.4f, 3.1f, 2.8f, 4.6f, 2.5f, 2.2f };
+        int[] bonuses = { 120, 180, 260, 340, 450, 580, 740, 900, 1150, 1600 };
+        Color[] grounds =
+        {
+            new Color(0.28f, 0.56f, 0.23f),
+            new Color(0.26f, 0.54f, 0.28f),
+            new Color(0.30f, 0.52f, 0.24f),
+            new Color(0.34f, 0.62f, 0.28f),
+            new Color(0.42f, 0.50f, 0.32f),
+            new Color(0.32f, 0.48f, 0.30f),
+            new Color(0.38f, 0.46f, 0.40f),
+            new Color(0.28f, 0.56f, 0.42f),
+            new Color(0.40f, 0.48f, 0.34f),
+            new Color(0.25f, 0.50f, 0.44f)
+        };
+
+        for (int i = 0; i < 10; i++)
+        {
+            string assetPath = $"{LevelsFolder}/Level_{i + 1:00}.asset";
+            LevelStageData st = CreateOrLoadAsset<LevelStageData>(assetPath);
+            st.levelNumber = i + 1;
+            st.stageTitle = names[i];
+            st.startingMoney = starts[i];
+            st.targetMoney = targets[i];
+            st.qualityDrainRate = drains[i];
+            st.qualityRecoverRate = 4.8f;
+            st.minWinQuality = 50f;
+            st.completionBonusCoins = bonuses[i];
+            st.flowSpeed = flows[i];
+            st.debrisSpawnInterval = spawns[i];
+            st.isRestStage = (i == 3 || i == 7);
+            st.restBeatInterval = st.isRestStage ? 14f : 20f;
+            st.restBeatDuration = st.isRestStage ? 6f : 5f;
+            st.groundColor = grounds[i];
+            EditorUtility.SetDirty(st);
+            levels[i] = st;
+        }
+        return levels;
+    }
+
+    private static void UpdateSplashTextOnlyCanalKeeper(UIManager ui)
+    {
+        if (ui.splashPanel == null) return;
+        Transform t = ui.splashPanel.transform.Find("SplashTxt");
+        if (t != null && t.TryGetComponent<Text>(out Text txt))
+        {
+            txt.text = "CANAL KEEPER";
+            txt.fontSize = 68;
+            txt.fontStyle = FontStyle.Bold;
+            EditorUtility.SetDirty(txt);
+        }
+    }
+
+    private static void BuildOrUpdateCreditsUI(Canvas canvas, UIManager ui, Font font)
+    {
+        // Main Menu: adjust button spacing cleanly and add CreditsBtn
+        if (ui.mainMenuPanel != null)
+        {
+            RepositionChild(ui.mainMenuPanel.transform, "PlayBtn", new Vector2(0.5f, 0.52f), new Vector2(620, 102));
+            RepositionChild(ui.mainMenuPanel.transform, "ShopBtn", new Vector2(0.5f, 0.41f), new Vector2(620, 102));
+            RepositionChild(ui.mainMenuPanel.transform, "SettingsBtn", new Vector2(0.5f, 0.30f), new Vector2(620, 102));
+
+            Transform existingCredBtn = ui.mainMenuPanel.transform.Find("CreditsBtn");
+            Button credBtn = existingCredBtn != null
+                ? existingCredBtn.GetComponent<Button>()
+                : CreateButton(ui.mainMenuPanel.transform, "CreditsBtn", "CREDITS", font, 36, new Color(0.22f, 0.42f, 0.56f), Color.white);
+            SetRect(credBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.195f), new Vector2(0.5f, 0.195f), Vector2.zero, new Vector2(620, 96));
+            credBtn.onClick.RemoveAllListeners();
+            credBtn.onClick.AddListener(ui.OnClickOpenCredits);
+            EditorUtility.SetDirty(credBtn);
+        }
+
+        // Pause Menu: adjust spacing cleanly and add PauseCreditsBtn
+        if (ui.pausePanel != null)
+        {
+            RepositionChild(ui.pausePanel.transform, "ResumeBtn", new Vector2(0.5f, 0.58f), new Vector2(520, 98));
+            RepositionChild(ui.pausePanel.transform, "PauseRetryBtn", new Vector2(0.5f, 0.46f), new Vector2(520, 98));
+
+            Transform existingPCred = ui.pausePanel.transform.Find("PauseCreditsBtn");
+            Button pCredBtn = existingPCred != null
+                ? existingPCred.GetComponent<Button>()
+                : CreateButton(ui.pausePanel.transform, "PauseCreditsBtn", "CREDITS", font, 34, new Color(0.22f, 0.42f, 0.56f), Color.white);
+            SetRect(pCredBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.34f), new Vector2(0.5f, 0.34f), Vector2.zero, new Vector2(520, 98));
+            pCredBtn.onClick.RemoveAllListeners();
+            pCredBtn.onClick.AddListener(ui.OnClickOpenCredits);
+            EditorUtility.SetDirty(pCredBtn);
+
+            RepositionChild(ui.pausePanel.transform, "PauseMenuBtn", new Vector2(0.5f, 0.22f), new Vector2(520, 98));
+        }
+
+        // Credits Panel Overlay
+        Transform existingPanel = canvas.transform.Find("CreditsPanel");
+        if (existingPanel != null)
+        {
+            Object.DestroyImmediate(existingPanel.gameObject);
+        }
+
+        GameObject creditsObj = CreatePanel(canvas.transform, "CreditsPanel", new Color(0.06f, 0.11f, 0.18f, 0.97f));
+        ui.creditsPanel = creditsObj;
+
+        Sprite pillSprite = LoadOrConfigureSlicedSprite(KenneyPillSpritePath, new Vector4(24, 24, 24, 24));
+        GameObject card = CreatePanel(creditsObj.transform, "CreditsCard", new Color(0.11f, 0.18f, 0.28f, 0.96f));
+        SetRect(card.GetComponent<RectTransform>(), new Vector2(0.5f, 0.54f), new Vector2(0.5f, 0.54f), Vector2.zero, new Vector2(900, 920));
+        if (pillSprite != null && card.TryGetComponent<Image>(out Image cardImg))
+        {
+            cardImg.sprite = pillSprite;
+            cardImg.type = Image.Type.Sliced;
+        }
+
+        Text header = CreateText(card.transform, "CreditsHeader", "CREDITS", font, 56, new Color(0.45f, 0.92f, 1f));
+        header.fontStyle = FontStyle.Bold;
+        SetRect(header.rectTransform, new Vector2(0.5f, 0.88f), new Vector2(0.5f, 0.88f), Vector2.zero, new Vector2(800, 90));
+
+        string creditsBody =
+            "CANAL KEEPER\n\n" +
+            "3D Art & Environment Assets:\n" +
+            "• Stylized Nature MegaKit by Quaternius\n" +
+            "• Fantasy Town Kit by Kenney\n\n" +
+            "UI & Skybox Assets:\n" +
+            "• UI Pack by Kenney\n" +
+            "• Fantasy Skybox FREE by Render Knight\n\n" +
+            "Thank you for playing!";
+
+        Text body = CreateText(card.transform, "CreditsBody", creditsBody, font, 32, Color.white);
+        body.alignment = TextAnchor.MiddleCenter;
+        body.lineSpacing = 1.25f;
+        SetRect(body.rectTransform, new Vector2(0.5f, 0.48f), new Vector2(0.5f, 0.48f), Vector2.zero, new Vector2(820, 620));
+
+        Button backBtn = CreateButton(creditsObj.transform, "CreditsBackBtn", "BACK / CLOSE", font, 36, new Color(0.22f, 0.65f, 0.38f), Color.white);
+        SetRect(backBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.14f), new Vector2(0.5f, 0.14f), Vector2.zero, new Vector2(480, 100));
+        backBtn.onClick.AddListener(ui.OnClickCloseCredits);
+
+        creditsObj.SetActive(false);
+    }
+
+    private static void BuildOrUpdateTenLevelSelectUI(UIManager ui, Font font)
+    {
+        if (ui.levelSelectPanel == null) return;
+        Transform panel = ui.levelSelectPanel.transform;
+
+        // Clear old StageBtn_* buttons so we build a clean 2x5 grid for all 10 levels
+        for (int i = panel.childCount - 1; i >= 0; i--)
+        {
+            Transform child = panel.GetChild(i);
+            if (child.name.StartsWith("StageBtn_"))
+            {
+                Object.DestroyImmediate(child.gameObject);
+            }
+        }
+
+        ui.levelButtons = new Button[10];
+        ui.levelButtonLabels = new Text[10];
+
+        for (int i = 0; i < 10; i++)
+        {
+            int capturedIndex = i;
+            int col = i % 2;
+            int row = i / 2;
+            float anchorX = col == 0 ? 0.27f : 0.73f;
+            float anchorY = 0.76f - row * 0.135f;
+
+            Button lb = CreateButton(panel, $"StageBtn_{i + 1}", $"Level {i + 1}", font, 24, new Color(0.16f, 0.45f, 0.68f), Color.white);
+            SetRect(lb.GetComponent<RectTransform>(), new Vector2(anchorX, anchorY), new Vector2(anchorX, anchorY), Vector2.zero, new Vector2(455, 118));
+            lb.onClick.AddListener(() => ui.OnClickSelectLevel(capturedIndex));
+
+            Text lbl = lb.GetComponentInChildren<Text>();
+            if (lbl != null)
+            {
+                lbl.resizeTextForBestFit = true;
+                lbl.resizeTextMinSize = 16;
+                lbl.resizeTextMaxSize = 24;
+            }
+
+            ui.levelButtons[i] = lb;
+            ui.levelButtonLabels[i] = lbl;
+        }
+    }
+
+    private static void BuildOrUpdateFourUpgradeShopUI(UIManager ui, Font font)
+    {
+        if (ui.shopPanel == null) return;
+        Transform panel = ui.shopPanel.transform;
+
+        // Clear old UpgradeCard_* so we build 4 cleanly spaced cards
+        for (int i = panel.childCount - 1; i >= 0; i--)
+        {
+            Transform child = panel.GetChild(i);
+            if (child.name.StartsWith("UpgradeCard_"))
+            {
+                Object.DestroyImmediate(child.gameObject);
+            }
+        }
+
+        ui.shopItemTitles = new Text[4];
+        ui.shopItemCosts = new Text[4];
+        ui.shopBuyButtons = new Button[4];
+
+        for (int i = 0; i < 4; i++)
+        {
+            int capturedType = i;
+            float anchorY = 0.69f - i * 0.155f;
+
+            GameObject card = CreatePanel(panel, $"UpgradeCard_{i}", new Color(0.20f, 0.24f, 0.34f, 1f));
+            SetRect(card.GetComponent<RectTransform>(), new Vector2(0.5f, anchorY), new Vector2(0.5f, anchorY), Vector2.zero, new Vector2(900, 142));
+
+            Text tInfo = CreateText(card.transform, "Info", "Upgrade", font, 25, Color.white);
+            tInfo.alignment = TextAnchor.MiddleLeft;
+            tInfo.resizeTextForBestFit = true;
+            tInfo.resizeTextMinSize = 18;
+            tInfo.resizeTextMaxSize = 26;
+            SetRect(tInfo.rectTransform, new Vector2(0.35f, 0.5f), new Vector2(0.35f, 0.5f), Vector2.zero, new Vector2(560, 122));
+            ui.shopItemTitles[i] = tInfo;
+
+            Button buyB = CreateButton(card.transform, "BuyBtn", "Upgrade: 80", font, 24, new Color(0.2f, 0.68f, 0.35f), Color.white);
+            SetRect(buyB.GetComponent<RectTransform>(), new Vector2(0.83f, 0.5f), new Vector2(0.83f, 0.5f), Vector2.zero, new Vector2(250, 96));
+            buyB.onClick.AddListener(() => ui.OnClickBuyUpgrade(capturedType));
+            ui.shopBuyButtons[i] = buyB;
+            ui.shopItemCosts[i] = buyB.GetComponentInChildren<Text>();
+        }
+    }
+
+    private static void UpgradeWheelSlotEvolutionVisuals()
+    {
+        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+        if (urpLit == null) return;
+
+        Material matWood = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_Wood.mat");
+        Material matSteel = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_Steel.mat");
+        Material matGold = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_Gold.mat");
+
+        Material matGoldGlow = GetOrCreateURPMaterial($"{ArtMaterialsDir}/Mat_GoldGlow_URP.mat", urpLit);
+        ConfigureURPLitMaterial(matGoldGlow, new Color(1.0f, 0.88f, 0.35f, 1f), null, 0.5f, 0.85f);
+        if (matGoldGlow.HasProperty("_EmissionColor"))
+        {
+            matGoldGlow.EnableKeyword("_EMISSION");
+            matGoldGlow.SetColor("_EmissionColor", new Color(0.55f, 0.92f, 1.0f, 1f) * 2.2f);
+            EditorUtility.SetDirty(matGoldGlow);
+        }
+
+        WaterWheelSlot[] slots = Object.FindObjectsByType<WaterWheelSlot>(FindObjectsSortMode.None);
+        foreach (WaterWheelSlot slot in slots)
+        {
+            // Tier 1: Basic wooden water wheel
+            Transform t1 = slot.transform.Find("Tier1_WoodWheel");
+            if (t1 != null)
+            {
+                t1.localPosition = new Vector3(1.1f, 0.2f, 0f);
+                t1.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                t1.localScale = new Vector3(1.5f, 0.35f, 1.5f);
+                if (matWood != null && t1.TryGetComponent<Renderer>(out var r1)) r1.sharedMaterial = matWood;
+            }
+
+            // Tier 2: Reinforced iron/timber wheel (larger scale + iron rim & timber core)
+            Transform t2 = slot.transform.Find("Tier2_SteelTurbine");
+            if (t2 != null)
+            {
+                t2.localPosition = new Vector3(1.1f, 0.28f, 0f);
+                t2.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                t2.localScale = new Vector3(1.85f, 0.46f, 1.85f);
+                if (matSteel != null && t2.TryGetComponent<Renderer>(out var r2)) r2.sharedMaterial = matSteel;
+
+                Transform timberCore = t2.Find("IronWheelTimberCore");
+                if (timberCore == null)
+                {
+                    GameObject core = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    core.name = "IronWheelTimberCore";
+                    core.transform.SetParent(t2, false);
+                    Object.DestroyImmediate(core.GetComponent<Collider>());
+                    timberCore = core.transform;
+                }
+                timberCore.localPosition = Vector3.zero;
+                timberCore.localRotation = Quaternion.identity;
+                timberCore.localScale = new Vector3(0.68f, 1.18f, 0.68f);
+                if (matWood != null && timberCore.TryGetComponent<Renderer>(out var rc)) rc.sharedMaterial = matWood;
+            }
+
+            // Tier 3: Golden turbine wheel (largest scale + glowing cyan-gold accent core)
+            Transform t3 = slot.transform.Find("Tier3_HydroStation");
+            if (t3 != null)
+            {
+                t3.localPosition = new Vector3(1.1f, 0.36f, 0f);
+                t3.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                t3.localScale = new Vector3(2.15f, 0.56f, 2.15f);
+                if (matGold != null && t3.TryGetComponent<Renderer>(out var r3)) r3.sharedMaterial = matGold;
+
+                Transform glowCore = t3.Find("GoldenGlowAccent");
+                if (glowCore == null)
+                {
+                    GameObject glow = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    glow.name = "GoldenGlowAccent";
+                    glow.transform.SetParent(t3, false);
+                    Object.DestroyImmediate(glow.GetComponent<Collider>());
+                    glowCore = glow.transform;
+                }
+                glowCore.localPosition = Vector3.zero;
+                glowCore.localRotation = Quaternion.identity;
+                glowCore.localScale = new Vector3(0.55f, 1.25f, 0.55f);
+                if (glowCore.TryGetComponent<Renderer>(out var rg)) rg.sharedMaterial = matGoldGlow;
+            }
+
+            EditorUtility.SetDirty(slot);
+        }
+    }
+
+    private static void SetupPooledRiverDebris(ObjectPooler pooler)
+    {
+        Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+        if (urpLit == null) return;
+
+        Material leavesMat = GetOrCreateURPMaterial($"{ArtMaterialsDir}/Debris_Leaves_URP.mat", urpLit);
+        ConfigureURPLitMaterial(leavesMat, new Color(0.28f, 0.72f, 0.22f, 1f), null, 0f, 0.15f);
+
+        Material plasticMat = GetOrCreateURPMaterial($"{ArtMaterialsDir}/Debris_Plastic_URP.mat", urpLit);
+        ConfigureURPLitMaterial(plasticMat, new Color(0.95f, 0.32f, 0.22f, 1f), null, 0.05f, 0.75f);
+
+        Material oilMat = GetOrCreateURPMaterial($"{ArtMaterialsDir}/Debris_OilSlick_URP.mat", urpLit);
+        ConfigureURPLitMaterial(oilMat, new Color(0.11f, 0.09f, 0.15f, 1f), null, 0.65f, 0.92f);
+
+        Texture2D barkTex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{NatureTexDir}/Bark_NormalTree.png");
+        Material logMat = GetOrCreateURPMaterial($"{ArtMaterialsDir}/Debris_LogJam_URP.mat", urpLit);
+        ConfigureURPLitMaterial(logMat, new Color(0.45f, 0.27f, 0.13f, 1f), barkTex, 0f, 0.12f);
+
+        GameObject oldContainer = GameObject.Find("PooledDebris");
+        if (oldContainer != null)
+        {
+            Object.DestroyImmediate(oldContainer);
+        }
+
+        GameObject container = new GameObject("PooledDebris");
+
+        GameObject tplLeaves = CreateDebrisTemplate("Template_Leaves", DebrisType.Leaves, PrimitiveType.Cube, new Vector3(0.52f, 0.09f, 0.52f), Quaternion.Euler(0f, 25f, 0f), leavesMat, container.transform);
+        GameObject tplPlastic = CreateDebrisTemplate("Template_PlasticTrash", DebrisType.PlasticTrash, PrimitiveType.Cube, new Vector3(0.52f, 0.34f, 0.44f), Quaternion.identity, plasticMat, container.transform);
+        GameObject tplOil = CreateDebrisTemplate("Template_OilSlick", DebrisType.OilSlick, PrimitiveType.Cylinder, new Vector3(1.25f, 0.04f, 1.25f), Quaternion.identity, oilMat, container.transform);
+        GameObject tplLog = CreateDebrisTemplate("Template_HeavyLogJam", DebrisType.HeavyLogJam, PrimitiveType.Cylinder, new Vector3(0.44f, 1.25f, 0.44f), Quaternion.Euler(0f, 0f, 90f), logMat, container.transform);
+
+        pooler.InitializeDebrisPools(tplLeaves, tplPlastic, tplOil, tplLog, container.transform);
+    }
+
+    private static GameObject CreateDebrisTemplate(
+        string name,
+        DebrisType type,
+        PrimitiveType primitive,
+        Vector3 scale,
+        Quaternion rot,
+        Material mat,
+        Transform parent)
+    {
+        GameObject go = GameObject.CreatePrimitive(primitive);
+        go.name = name;
+        go.transform.SetParent(parent, false);
+        go.transform.localScale = scale;
+        go.transform.localRotation = rot;
+
+        if (go.TryGetComponent<Renderer>(out Renderer r))
+        {
+            r.sharedMaterial = mat;
+        }
+
+        Collider col = go.GetComponent<Collider>();
+        if (col != null)
+        {
+            col.isTrigger = true;
+        }
+
+        Rigidbody rb = go.AddComponent<Rigidbody>();
+        rb.isKinematic = true;
+        rb.useGravity = false;
+
+        RiverDebris rd = go.AddComponent<RiverDebris>();
+        rd.debrisType = type;
+
+        go.SetActive(false);
+        return go;
+    }
+
+    private static void RepositionChild(Transform parent, string childName, Vector2 anchor, Vector2 sizeDelta)
+    {
+        Transform t = parent.Find(childName);
+        if (t != null && t.TryGetComponent<RectTransform>(out RectTransform rt))
+        {
+            SetRect(rt, anchor, anchor, Vector2.zero, sizeDelta);
+            EditorUtility.SetDirty(rt);
+        }
+    }
+
+    // =========================================================================
+    // 6. DAM GATE 3-STATE ANIMATOR, SPILLWAY VFX, CINEMACHINE & SFX MUTE
+    // =========================================================================
+
+    private static void SetupDamGateAnimatorAndVfx(GameManager gm)
+    {
+        Directory.CreateDirectory(AnimationsFolder);
+
+        // 1. Create 3 AnimationClips (Open, Moving, Closed) targeting SluiceGate localPosition.y
+        AnimationClip openClip = CreateOrUpdateGateClip($"{AnimationsFolder}/DamGate_Open.anim", 0.72f, 0.72f, 0.25f, false);
+        AnimationClip movingClip = CreateOrUpdateGateClip($"{AnimationsFolder}/DamGate_Moving.anim", 0.72f, -0.10f, 0.42f, true);
+        AnimationClip closedClip = CreateOrUpdateGateClip($"{AnimationsFolder}/DamGate_Closed.anim", -0.10f, -0.10f, 0.25f, false);
+
+        // 2. Create 3-State AnimatorController at Assets/Art/Animations/DamGate.controller
+        AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(DamGateControllerPath);
+        if (controller != null)
+        {
+            AssetDatabase.DeleteAsset(DamGateControllerPath);
+        }
+        controller = AnimatorController.CreateAnimatorControllerAtPath(DamGateControllerPath);
+        controller.AddParameter("IsClosed", AnimatorControllerParameterType.Bool);
+        controller.AddParameter("IsMoving", AnimatorControllerParameterType.Bool);
+
+        AnimatorStateMachine sm = controller.layers[0].stateMachine;
+        AnimatorState stateOpen = sm.AddState("Open");
+        stateOpen.motion = openClip;
+        sm.defaultState = stateOpen;
+
+        AnimatorState stateMoving = sm.AddState("Moving");
+        stateMoving.motion = movingClip;
+
+        AnimatorState stateClosed = sm.AddState("Closed");
+        stateClosed.motion = closedClip;
+
+        // Transitions: Open <-> Moving <-> Closed
+        AnimatorStateTransition openToMoving = stateOpen.AddTransition(stateMoving);
+        openToMoving.hasExitTime = false;
+        openToMoving.duration = 0.08f;
+        openToMoving.AddCondition(AnimatorConditionMode.If, 0, "IsMoving");
+
+        AnimatorStateTransition closedToMoving = stateClosed.AddTransition(stateMoving);
+        closedToMoving.hasExitTime = false;
+        closedToMoving.duration = 0.08f;
+        closedToMoving.AddCondition(AnimatorConditionMode.If, 0, "IsMoving");
+
+        AnimatorStateTransition movingToClosed = stateMoving.AddTransition(stateClosed);
+        movingToClosed.hasExitTime = false;
+        movingToClosed.duration = 0.08f;
+        movingToClosed.AddCondition(AnimatorConditionMode.IfNot, 0, "IsMoving");
+        movingToClosed.AddCondition(AnimatorConditionMode.If, 0, "IsClosed");
+
+        AnimatorStateTransition movingToOpen = stateMoving.AddTransition(stateOpen);
+        movingToOpen.hasExitTime = false;
+        movingToOpen.duration = 0.08f;
+        movingToOpen.AddCondition(AnimatorConditionMode.IfNot, 0, "IsMoving");
+        movingToOpen.AddCondition(AnimatorConditionMode.IfNot, 0, "IsClosed");
+
+        EditorUtility.SetDirty(controller);
+
+        // 3. Configure DamWall with Animator, physical SluiceGate, SpillwayWaterfallVFX & DamGateController
+        GameObject damWall = GameObject.Find("DamWall");
+        if (damWall == null) return;
+
+        Animator anim = damWall.GetComponent<Animator>() ?? damWall.AddComponent<Animator>();
+        anim.runtimeAnimatorController = controller;
+        anim.applyRootMotion = false;
+
+        // Physical sliding sluice gate child
+        Transform gateTr = damWall.transform.Find("SluiceGate");
+        GameObject gateObj;
+        if (gateTr == null)
+        {
+            gateObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            gateObj.name = "SluiceGate";
+            gateObj.transform.SetParent(damWall.transform, false);
+        }
+        else
+        {
+            gateObj = gateTr.gameObject;
+        }
+
+        gateObj.transform.localPosition = new Vector3(0f, 0.72f, -0.45f);
+        gateObj.transform.localRotation = Quaternion.identity;
+        gateObj.transform.localScale = new Vector3(0.68f, 0.92f, 0.35f);
+
+        Material steelMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Mat_Steel.mat");
+        if (steelMat != null && gateObj.TryGetComponent<Renderer>(out Renderer gateRend))
+        {
+            gateRend.sharedMaterial = steelMat;
+        }
+
+        Rigidbody gateRb = gateObj.GetComponent<Rigidbody>() ?? gateObj.AddComponent<Rigidbody>();
+        gateRb.isKinematic = true;
+        gateRb.useGravity = false;
+
+        // Spillway waterfall / white foam burst ParticleSystem
+        Transform vfxTr = damWall.transform.Find("SpillwayWaterfallVFX");
+        GameObject vfxObj;
+        if (vfxTr == null)
+        {
+            vfxObj = new GameObject("SpillwayWaterfallVFX");
+            vfxObj.transform.SetParent(damWall.transform, false);
+        }
+        else
+        {
+            vfxObj = vfxTr.gameObject;
+        }
+
+        vfxObj.transform.localPosition = new Vector3(0f, -0.22f, -0.62f);
+        vfxObj.transform.localRotation = Quaternion.Euler(20f, 180f, 0f);
+        vfxObj.transform.localScale = Vector3.one;
+
+        ParticleSystem ps = vfxObj.GetComponent<ParticleSystem>() ?? vfxObj.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.playOnAwake = true;
+        main.loop = true;
+        main.startLifetime = 0.75f;
+        main.startSpeed = 3.6f;
+        main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.42f);
+        main.startColor = new Color(0.90f, 0.98f, 1.0f, 0.88f);
+        main.gravityModifier = 0.85f;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+        var emission = ps.emission;
+        emission.enabled = true;
+        emission.rateOverTime = 52f;
+
+        var shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(2.8f, 0.35f, 0.25f);
+
+        ParticleSystemRenderer psr = vfxObj.GetComponent<ParticleSystemRenderer>();
+        if (psr != null)
+        {
+            Material splashMat = AssetDatabase.LoadAssetAtPath<Material>($"{ArtMaterialsDir}/SplashParticle_URP.mat");
+            if (splashMat != null) psr.sharedMaterial = splashMat;
+        }
+
+        // Cinemachine Impulse Source on DamWall for gate slam impact
+        CinemachineImpulseSource damImpulse = damWall.GetComponent<CinemachineImpulseSource>()
+            ?? damWall.AddComponent<CinemachineImpulseSource>();
+        ConfigureImpulseSource(damImpulse, new Vector3(0.06f, -0.22f, 0.05f), 0.26f);
+
+        DamGateController gateCtrl = damWall.GetComponent<DamGateController>()
+            ?? damWall.AddComponent<DamGateController>();
+        gateCtrl.gateAnimator = anim;
+        gateCtrl.sluiceGateTransform = gateObj.transform;
+        gateCtrl.sluiceGateBody = gateRb;
+        gateCtrl.spillwayWaterfallVfx = ps;
+        gateCtrl.impulseSource = damImpulse;
+        gateCtrl.openLocalY = 0.72f;
+        gateCtrl.closedLocalY = -0.10f;
+        EditorUtility.SetDirty(gateCtrl);
+
+        if (gm != null)
+        {
+            gm.damGateController = gateCtrl;
+            EditorUtility.SetDirty(gm);
+        }
+    }
+
+    private static AnimationClip CreateOrUpdateGateClip(string path, float startY, float endY, float duration, bool loop)
+    {
+        AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+        if (clip == null)
+        {
+            clip = new AnimationClip();
+            AssetDatabase.CreateAsset(clip, path);
+        }
+        else
+        {
+            clip.ClearCurves();
+        }
+
+        AnimationCurve curve = AnimationCurve.EaseInOut(0f, startY, duration, endY);
+        clip.SetCurve("SluiceGate", typeof(Transform), "localPosition.y", curve);
+
+        AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
+        settings.loopTime = loop;
+        AnimationUtility.SetAnimationClipSettings(clip, settings);
+
+        EditorUtility.SetDirty(clip);
+        return clip;
+    }
+
+    private static void SetupCinemachineImpulseRig(GameManager gm)
+    {
+        Camera cam = Camera.main;
+        if (cam != null)
+        {
+            CinemachineBrain brain = cam.GetComponent<CinemachineBrain>() ?? cam.gameObject.AddComponent<CinemachineBrain>();
+            EditorUtility.SetDirty(brain);
+
+            GameObject cmCamObj = GameObject.Find("CanalCinemachineCam");
+            if (cmCamObj == null)
+            {
+                cmCamObj = new GameObject("CanalCinemachineCam");
+            }
+            cmCamObj.transform.position = cam.transform.position;
+            cmCamObj.transform.rotation = cam.transform.rotation;
+
+            CinemachineCamera cmCam = cmCamObj.GetComponent<CinemachineCamera>()
+                ?? cmCamObj.AddComponent<CinemachineCamera>();
+            cmCam.Lens.FieldOfView = cam.fieldOfView;
+            cmCam.Priority.Value = 10;
+
+            CinemachineImpulseListener listener = cmCamObj.GetComponent<CinemachineImpulseListener>()
+                ?? cmCamObj.AddComponent<CinemachineImpulseListener>();
+            listener.Gain = 1.0f;
+
+            MenuCameraDrift drift = cmCamObj.GetComponent<MenuCameraDrift>()
+                ?? cmCamObj.AddComponent<MenuCameraDrift>();
+            drift.focusTarget = new Vector3(-0.35f, 1.35f, 2.5f);
+            drift.CaptureGameplayPose();
+
+            EditorUtility.SetDirty(cmCam);
+            EditorUtility.SetDirty(listener);
+            EditorUtility.SetDirty(drift);
+        }
+
+        if (gm != null)
+        {
+            CinemachineImpulseSource gmImpulse = gm.GetComponent<CinemachineImpulseSource>()
+                ?? gm.gameObject.AddComponent<CinemachineImpulseSource>();
+            ConfigureImpulseSource(gmImpulse, new Vector3(0.08f, -0.18f, 0.05f), 0.22f);
+            gm.impulseSource = gmImpulse;
+            EditorUtility.SetDirty(gmImpulse);
+            EditorUtility.SetDirty(gm);
+        }
+    }
+
+    private static void ConfigureImpulseSource(CinemachineImpulseSource source, Vector3 velocity, float duration)
+    {
+        if (source == null) return;
+        source.DefaultVelocity = velocity;
+        source.ImpulseDefinition.ImpulseShape = CinemachineImpulseDefinition.ImpulseShapes.Bump;
+        source.ImpulseDefinition.ImpulseDuration = duration;
+        source.ImpulseDefinition.ImpulseType = CinemachineImpulseDefinition.ImpulseTypes.Uniform;
+        EditorUtility.SetDirty(source);
+    }
+
+    private static void BuildOrUpdateSfxMuteToggle(UIManager ui, Font font)
+    {
+        if (ui.settingsPanel == null) return;
+        Transform panel = ui.settingsPanel.transform;
+
+        Transform existing = panel.Find("SfxMuteToggle");
+        if (existing != null)
+        {
+            ui.sfxMuteToggle = existing.GetComponent<Toggle>();
+            return;
+        }
+
+        GameObject toggleObj = new GameObject("SfxMuteToggle");
+        toggleObj.transform.SetParent(panel, false);
+        RectTransform rt = toggleObj.AddComponent<RectTransform>();
+        SetRect(rt, new Vector2(0.5f, 0.29f), new Vector2(0.5f, 0.29f), Vector2.zero, new Vector2(460, 64));
+
+        Toggle toggle = toggleObj.AddComponent<Toggle>();
+        toggle.isOn = false;
+
+        GameObject bgObj = new GameObject("Background");
+        bgObj.transform.SetParent(toggleObj.transform, false);
+        Image bgImg = bgObj.AddComponent<Image>();
+        bgImg.color = new Color(0.25f, 0.30f, 0.38f, 1f);
+        SetRect(bgImg.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(36f, 0f), new Vector2(56f, 56f));
+
+        GameObject checkObj = new GameObject("Checkmark");
+        checkObj.transform.SetParent(bgObj.transform, false);
+        Image checkImg = checkObj.AddComponent<Image>();
+        checkImg.color = new Color(0.95f, 0.35f, 0.30f, 1f);
+        SetRect(checkImg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(36f, 36f));
+
+        Text lbl = CreateText(toggleObj.transform, "Label", "Mute SFX", font, 32, Color.white);
+        lbl.alignment = TextAnchor.MiddleLeft;
+        SetRect(lbl.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(260f, 0f), new Vector2(360f, 60f));
+
+        toggle.targetGraphic = bgImg;
+        toggle.graphic = checkImg;
+        ui.sfxMuteToggle = toggle;
+    }
+
+    // =========================================================================
+    // 7. COZY KENNEY UI PACK MAKEOVER & DAILY CHALLENGE BADGES
+    // =========================================================================
+
+    private static void ApplyCozyKenneyUIMakeover(Canvas canvas, UIManager ui, Font font)
+    {
+        Vector4 btnBorder = new Vector4(24, 28, 24, 28);
+        Vector4 pillBorder = new Vector4(24, 24, 24, 24);
+        Vector4 sliderBorder = new Vector4(12, 12, 12, 12);
+
+        Sprite sprBlue = LoadOrConfigureSlicedSprite(KenneyBlueBtnPath, btnBorder);
+        Sprite sprGreen = LoadOrConfigureSlicedSprite(KenneyGreenBtnPath, btnBorder);
+        Sprite sprYellow = LoadOrConfigureSlicedSprite(KenneyYellowBtnPath, btnBorder);
+        Sprite sprRed = LoadOrConfigureSlicedSprite(KenneyRedBtnPath, btnBorder);
+        Sprite sprSquareBlue = LoadOrConfigureSlicedSprite(KenneySquareBlueBtnPath, btnBorder);
+        Sprite sprGreyFlat = LoadOrConfigureSlicedSprite(KenneyPillSpritePath, pillBorder);
+        Sprite sprGreyDepth = LoadOrConfigureSlicedSprite(KenneyGreyDepthPath, btnBorder);
+        Sprite sprBorder = LoadOrConfigureSlicedSprite(KenneyBorderSpritePath, pillBorder);
+        Sprite sprSliderBg = LoadOrConfigureSlicedSprite(KenneySliderBgPath, sliderBorder);
+        Sprite sprSliderFill = LoadOrConfigureSlicedSprite(KenneySliderFillPath, sliderBorder);
+
+        // 0. Live 3D Splash / Intro Screen Overhaul (Transparent background + Stylized Title Card + 2s Kenney Loading Bar)
+        if (ui.splashPanel != null)
+        {
+            StylePanelBackdrop(ui.splashPanel, new Color(0f, 0f, 0f, 0f));
+            if (ui.splashPanel.TryGetComponent<Image>(out Image spBg)) spBg.raycastTarget = false;
+
+            // Remove legacy plain SplashTxt if present directly on root
+            Transform oldSplashTxt = ui.splashPanel.transform.Find("SplashTxt");
+            if (oldSplashTxt != null) Object.DestroyImmediate(oldSplashTxt.gameObject);
+
+            // Stylized Title Card with subtle Kenney banner
+            Transform titleCardTr = ui.splashPanel.transform.Find("SplashTitleCard");
+            GameObject titleCardObj = titleCardTr != null ? titleCardTr.gameObject : new GameObject("SplashTitleCard");
+            if (titleCardTr == null) titleCardObj.transform.SetParent(ui.splashPanel.transform, false);
+            Image cardBannerImg = titleCardObj.GetComponent<Image>() ?? titleCardObj.AddComponent<Image>();
+            SetRect(cardBannerImg.rectTransform, new Vector2(0.5f, 0.62f), new Vector2(0.5f, 0.62f), Vector2.zero, new Vector2(780, 210));
+            ApplySlicedSprite(cardBannerImg, sprGreyDepth ?? sprGreyFlat, new Color(0.06f, 0.13f, 0.24f, 0.82f));
+            cardBannerImg.raycastTarget = false;
+            ui.splashTitleCard = cardBannerImg.rectTransform;
+
+            Transform splashLogoTr = titleCardObj.transform.Find("SplashLogoText");
+            Text splashLogo = splashLogoTr != null
+                ? splashLogoTr.GetComponent<Text>()
+                : CreateText(titleCardObj.transform, "SplashLogoText", "CANAL KEEPER", font, 72, Color.white);
+            splashLogo.text = "CANAL KEEPER";
+            splashLogo.font = font;
+            splashLogo.fontSize = 72;
+            splashLogo.fontStyle = FontStyle.Bold;
+            splashLogo.alignment = TextAnchor.MiddleCenter;
+            splashLogo.raycastTarget = false;
+            SetRect(splashLogo.rectTransform, new Vector2(0.5f, 0.58f), new Vector2(0.5f, 0.58f), Vector2.zero, new Vector2(740, 120));
+            ApplyStylizedGoldTitleEffects(splashLogo.gameObject);
+
+            Transform splashSubTr = titleCardObj.transform.Find("SplashSubtitle");
+            Text splashSub = splashSubTr != null
+                ? splashSubTr.GetComponent<Text>()
+                : CreateText(titleCardObj.transform, "SplashSubtitle", "RIVERSIDE HYDRO TYCOON", font, 24, new Color(0.78f, 0.94f, 1f));
+            splashSub.text = "RIVERSIDE HYDRO TYCOON";
+            splashSub.font = font;
+            splashSub.fontSize = 24;
+            splashSub.fontStyle = FontStyle.Bold;
+            splashSub.raycastTarget = false;
+            SetRect(splashSub.rectTransform, new Vector2(0.5f, 0.20f), new Vector2(0.5f, 0.20f), Vector2.zero, new Vector2(680, 44));
+            ApplyTextOutlineAndShadow(splashSub.gameObject, new Color(0.03f, 0.08f, 0.16f, 0.9f), new Color(0f, 0f, 0f, 0.7f));
+
+            // Sleek 2-second Animated Kenney Loading Bar right below the title card
+            Transform loadBarTr = ui.splashPanel.transform.Find("SplashLoadingBar");
+            if (loadBarTr != null) Object.DestroyImmediate(loadBarTr.gameObject);
+
+            GameObject loadBarObj = new GameObject("SplashLoadingBar");
+            loadBarObj.transform.SetParent(ui.splashPanel.transform, false);
+            Image trackImg = loadBarObj.AddComponent<Image>();
+            SetRect(trackImg.rectTransform, new Vector2(0.5f, 0.45f), new Vector2(0.5f, 0.45f), Vector2.zero, new Vector2(620, 44));
+            ApplySlicedSprite(trackImg, sprSliderBg ?? sprGreyFlat, new Color(0.08f, 0.14f, 0.22f, 0.90f));
+            trackImg.raycastTarget = false;
+
+            GameObject fillArea = new GameObject("FillArea");
+            fillArea.transform.SetParent(loadBarObj.transform, false);
+            RectTransform fillAreaRt = fillArea.AddComponent<RectTransform>();
+            StretchFull(fillAreaRt);
+            fillAreaRt.offsetMin = new Vector2(6f, 6f);
+            fillAreaRt.offsetMax = new Vector2(-6f, -6f);
+
+            GameObject fillObj = new GameObject("Fill");
+            fillObj.transform.SetParent(fillArea.transform, false);
+            Image fillImg = fillObj.AddComponent<Image>();
+            StretchFull(fillImg.rectTransform);
+            ApplySlicedSprite(fillImg, sprSliderFill ?? sprGreen, new Color(0.28f, 0.88f, 0.96f, 1f));
+            fillImg.raycastTarget = false;
+
+            Slider loadSlider = loadBarObj.AddComponent<Slider>();
+            loadSlider.interactable = false;
+            loadSlider.minValue = 0f;
+            loadSlider.maxValue = 1f;
+            loadSlider.value = 0f;
+            loadSlider.fillRect = fillImg.rectTransform;
+            ui.splashLoadingSlider = loadSlider;
+
+            Transform loadLblTr = ui.splashPanel.transform.Find("SplashLoadingLabel");
+            Text loadLbl = loadLblTr != null
+                ? loadLblTr.GetComponent<Text>()
+                : CreateText(ui.splashPanel.transform, "SplashLoadingLabel", "Loading Riverside Village...", font, 24, Color.white);
+            loadLbl.font = font;
+            loadLbl.fontSize = 24;
+            loadLbl.fontStyle = FontStyle.Bold;
+            loadLbl.raycastTarget = false;
+            SetRect(loadLbl.rectTransform, new Vector2(0.5f, 0.395f), new Vector2(0.5f, 0.395f), Vector2.zero, new Vector2(640, 42));
+            ApplyTextOutlineAndShadow(loadLbl.gameObject, new Color(0.03f, 0.08f, 0.16f, 0.92f), new Color(0f, 0f, 0f, 0.75f));
+            ui.splashLoadingLabel = loadLbl;
+        }
+
+        // 1. Live 3D Main Menu Makeover (No flat dark-blue wall! Sunlit village visible behind floating title & Kenney buttons)
+        if (ui.mainMenuPanel != null)
+        {
+            StylePanelBackdrop(ui.mainMenuPanel, new Color(0f, 0f, 0f, 0f));
+            if (ui.mainMenuPanel.TryGetComponent<Image>(out Image mmBg)) mmBg.raycastTarget = false;
+
+            // Remove old opaque MainMenuCard wall so live 3D village shines through
+            Transform oldCard = ui.mainMenuPanel.transform.Find("MainMenuCard");
+            if (oldCard != null) Object.DestroyImmediate(oldCard.gameObject);
+
+            // Stylized Title Banner at top-center
+            Transform bannerTr = ui.mainMenuPanel.transform.Find("MenuTitleBanner");
+            GameObject bannerObj = bannerTr != null ? bannerTr.gameObject : new GameObject("MenuTitleBanner");
+            if (bannerTr == null) bannerObj.transform.SetParent(ui.mainMenuPanel.transform, false);
+            bannerObj.transform.SetAsFirstSibling();
+            Image bannerImg = bannerObj.GetComponent<Image>() ?? bannerObj.AddComponent<Image>();
+            SetRect(bannerImg.rectTransform, new Vector2(0.5f, 0.835f), new Vector2(0.5f, 0.835f), Vector2.zero, new Vector2(780, 195));
+            ApplySlicedSprite(bannerImg, sprGreyDepth ?? sprGreyFlat, new Color(0.06f, 0.13f, 0.24f, 0.78f));
+            bannerImg.raycastTarget = false;
+
+            RepositionChild(ui.mainMenuPanel.transform, "Title", new Vector2(0.5f, 0.845f), new Vector2(740, 115));
+            Transform titleTr = ui.mainMenuPanel.transform.Find("Title");
+            if (titleTr != null && titleTr.TryGetComponent<Text>(out Text titleTxt))
+            {
+                titleTxt.text = "CANAL KEEPER";
+                titleTxt.fontSize = 68;
+                titleTxt.fontStyle = FontStyle.Bold;
+                titleTxt.color = Color.white;
+                ApplyStylizedGoldTitleEffects(titleTxt.gameObject);
+            }
+
+            Transform menuSubTr = bannerObj.transform.Find("MenuSubtitle");
+            Text menuSub = menuSubTr != null
+                ? menuSubTr.GetComponent<Text>()
+                : CreateText(bannerObj.transform, "MenuSubtitle", "RIVERSIDE HYDRO TYCOON", font, 23, new Color(0.80f, 0.95f, 1f));
+            menuSub.text = "RIVERSIDE HYDRO TYCOON";
+            menuSub.font = font;
+            menuSub.fontSize = 23;
+            menuSub.fontStyle = FontStyle.Bold;
+            menuSub.raycastTarget = false;
+            SetRect(menuSub.rectTransform, new Vector2(0.5f, 0.18f), new Vector2(0.5f, 0.18f), Vector2.zero, new Vector2(680, 40));
+            ApplyTextOutlineAndShadow(menuSub.gameObject, new Color(0.03f, 0.08f, 0.16f, 0.9f), new Color(0f, 0f, 0f, 0.7f));
+
+            // Compact Coins Pill
+            Transform coinsPillTr = ui.mainMenuPanel.transform.Find("MenuCoinsPill");
+            GameObject coinsPillObj = coinsPillTr != null ? coinsPillTr.gameObject : new GameObject("MenuCoinsPill");
+            if (coinsPillTr == null) coinsPillObj.transform.SetParent(ui.mainMenuPanel.transform, false);
+            coinsPillObj.transform.SetSiblingIndex(1);
+            Image cpImg = coinsPillObj.GetComponent<Image>() ?? coinsPillObj.AddComponent<Image>();
+            SetRect(cpImg.rectTransform, new Vector2(0.5f, 0.725f), new Vector2(0.5f, 0.725f), Vector2.zero, new Vector2(360, 56));
+            ApplySlicedSprite(cpImg, sprBorder ?? sprGreyFlat, new Color(0.06f, 0.12f, 0.22f, 0.80f));
+            cpImg.raycastTarget = false;
+
+            RepositionChild(ui.mainMenuPanel.transform, "MenuCoins", new Vector2(0.5f, 0.725f), new Vector2(340, 50));
+            StyleChildText(ui.mainMenuPanel.transform, "MenuCoins", 32, new Color(1f, 0.88f, 0.30f), true);
+
+            // Daily Challenge Badge cleanly below Coins
+            ui.menuDailyChallengeText = CreateOrUpdateDailyBadge(
+                ui.mainMenuPanel.transform,
+                "MenuDailyBadge",
+                new Vector2(0.5f, 0.665f), new Vector2(0.5f, 0.665f),
+                Vector2.zero, new Vector2(600, 48),
+                sprBorder ?? sprGreyFlat,
+                font, 22);
+
+            // Hero PLAY button + sleek 2x2 Kenney button grid in lower-third (leaves sunlit 3D village wide open!)
+            Transform playTr = ui.mainMenuPanel.transform.Find("PlayBtn");
+            if (playTr != null)
+            {
+                Text playTxt = playTr.GetComponentInChildren<Text>(true);
+                if (playTxt != null) playTxt.text = "PLAY";
+                SetRect(playTr.GetComponent<RectTransform>(), new Vector2(0.5f, 0.335f), new Vector2(0.5f, 0.335f), Vector2.zero, new Vector2(640, 110));
+            }
+            StyleButtonKenney(ui.mainMenuPanel.transform, "PlayBtn", sprGreen, Color.white, 40);
+
+            // Dedicated LEVELS button (opens 10-level select) beside SHOP
+            Transform levelsTr = ui.mainMenuPanel.transform.Find("LevelsBtn");
+            Button levelsBtn = levelsTr != null
+                ? levelsTr.GetComponent<Button>()
+                : CreateButton(ui.mainMenuPanel.transform, "LevelsBtn", "LEVELS", font, 32, Color.white, Color.white);
+            SetRect(levelsBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.235f), new Vector2(0.5f, 0.235f), new Vector2(-165f, 0f), new Vector2(310, 92));
+            levelsBtn.onClick.RemoveAllListeners();
+            levelsBtn.onClick.AddListener(ui.OnClickOpenLevelSelect);
+            StyleButtonKenney(ui.mainMenuPanel.transform, "LevelsBtn", sprBlue, Color.white, 32);
+
+            SetChildRect(ui.mainMenuPanel.transform, "ShopBtn", new Vector2(0.5f, 0.235f), new Vector2(0.5f, 0.235f), new Vector2(165f, 0f), new Vector2(310, 92));
+            Transform shopTr = ui.mainMenuPanel.transform.Find("ShopBtn");
+            if (shopTr != null)
+            {
+                Text shopTxt = shopTr.GetComponentInChildren<Text>(true);
+                if (shopTxt != null) shopTxt.text = "SHOP";
+            }
+            StyleButtonKenney(ui.mainMenuPanel.transform, "ShopBtn", sprYellow, Color.white, 32);
+
+            SetChildRect(ui.mainMenuPanel.transform, "SettingsBtn", new Vector2(0.5f, 0.145f), new Vector2(0.5f, 0.145f), new Vector2(-165f, 0f), new Vector2(310, 86));
+            StyleButtonKenney(ui.mainMenuPanel.transform, "SettingsBtn", sprBlue, Color.white, 30);
+
+            SetChildRect(ui.mainMenuPanel.transform, "CreditsBtn", new Vector2(0.5f, 0.145f), new Vector2(0.5f, 0.145f), new Vector2(165f, 0f), new Vector2(310, 86));
+            StyleButtonKenney(ui.mainMenuPanel.transform, "CreditsBtn", sprGreyDepth ?? sprBlue, new Color(0.82f, 0.90f, 0.98f), 30);
+
+            if (ui.offlineBannerPanel != null)
+            {
+                SetRect(ui.offlineBannerPanel.GetComponent<RectTransform>(), new Vector2(0.5f, 0.06f), new Vector2(0.5f, 0.06f), Vector2.zero, new Vector2(820, 96));
+                if (ui.offlineBannerPanel.TryGetComponent<Image>(out Image offImg))
+                    ApplySlicedSprite(offImg, sprGreyDepth ?? sprGreyFlat, new Color(0.08f, 0.22f, 0.35f, 0.94f));
+                StyleButtonKenney(ui.offlineBannerPanel.transform, "OffOk", sprGreen, Color.white, 26);
+            }
+        }
+
+        // 2. Gameplay HUD Makeover (16:9 & 9:16 safe, zero overlap) + HUD Daily Challenge Badge
+        if (ui.gameplayHudPanel != null)
+        {
+            Transform hud = ui.gameplayHudPanel.transform;
+
+            // Compact, crisp top HUD bar
+            Transform barTr = hud.Find(TopHudBackingName);
+            if (barTr != null && barTr.TryGetComponent<Image>(out Image barImg))
+            {
+                RectTransform barRt = barImg.rectTransform;
+                barRt.anchorMin = new Vector2(0f, 1f);
+                barRt.anchorMax = new Vector2(1f, 1f);
+                barRt.pivot = new Vector2(0.5f, 1f);
+                barRt.anchoredPosition = new Vector2(0f, -10f);
+                barRt.sizeDelta = new Vector2(-28f, 214f);
+                ApplySlicedSprite(barImg, sprGreyDepth ?? sprGreyFlat, new Color(0.05f, 0.10f, 0.18f, 0.80f));
+            }
+
+            // Ensure top HUD elements never overlap at 16:9 or 9:16
+            SetChildRect(hud, "StageTitle", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -48), new Vector2(540, 50));
+            StyleChildText(hud, "StageTitle", 32, Color.white, true);
+
+            SetChildRect(hud, "MoneyText", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(240, -126), new Vector2(420, 62));
+            StyleChildText(hud, "MoneyText", 42, Color.white, true);
+
+            SetChildRect(hud, "IncomeRateText", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(240, -184), new Vector2(420, 48));
+            StyleChildText(hud, "IncomeRateText", 32, new Color(1f, 0.92f, 0.30f), true);
+
+            SetChildRect(hud, "WQLabel", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-215, -112), new Vector2(320, 36));
+            StyleChildText(hud, "WQLabel", 22, new Color(0.78f, 0.96f, 1f), true);
+
+            SetChildRect(hud, "WaterQualitySlider", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-215, -158), new Vector2(320, 38));
+            if (ui.hudWaterQualitySlider != null)
+            {
+                if (ui.hudWaterQualitySlider.TryGetComponent<Image>(out Image sBg))
+                    ApplySlicedSprite(sBg, sprSliderBg ?? sprGreyFlat, new Color(0.18f, 0.22f, 0.28f, 0.95f));
+                if (ui.hudWaterQualityFill != null)
+                    ApplySlicedSprite(ui.hudWaterQualityFill, sprSliderFill ?? sprGreyFlat, Color.cyan);
+            }
+
+            // Pause button cleanly tucked in top-right corner
+            SetChildRect(hud, "PauseBtn", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-62, -52), new Vector2(82, 72));
+            StyleButtonKenney(hud, "PauseBtn", sprSquareBlue ?? sprBlue, Color.white, 30);
+
+            // Daily Challenge compact pill right below top HUD bar
+            ui.hudDailyChallengeText = CreateOrUpdateDailyBadge(
+                hud,
+                "HudDailyBadge",
+                new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -252f), new Vector2(520f, 44f),
+                sprBorder ?? sprGreyFlat,
+                font, 21);
+
+            // Vibrant Dam Toggle button anchored safely at bottom center
+            SetChildRect(hud, "DamToggleButton", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 92f), new Vector2(680f, 108f));
+            StyleButtonKenney(hud, "DamToggleButton", sprBlue, Color.white, 32);
+        }
+
+        // 3. Level Select Panel Makeover
+        if (ui.levelSelectPanel != null)
+        {
+            StylePanelBackdrop(ui.levelSelectPanel, new Color(0.05f, 0.11f, 0.19f, 0.94f));
+            StyleChildText(ui.levelSelectPanel.transform, "LvlHeader", 48, new Color(0.75f, 0.95f, 1f), true);
+            if (ui.levelButtons != null)
+            {
+                foreach (Button lb in ui.levelButtons)
+                {
+                    if (lb == null) continue;
+                    if (lb.TryGetComponent<Image>(out Image img)) ApplySlicedSprite(img, sprBlue, Color.white);
+                    StyleButtonLabel(lb, 22);
+                }
+            }
+            StyleButtonKenney(ui.levelSelectPanel.transform, "LvlBackBtn", sprRed, Color.white, 32);
+        }
+
+        // 4. Shop / Upgrades Panel Makeover
+        if (ui.shopPanel != null)
+        {
+            StylePanelBackdrop(ui.shopPanel, new Color(0.07f, 0.11f, 0.19f, 0.94f));
+            StyleChildText(ui.shopPanel.transform, "ShopHeader", 48, new Color(1f, 0.90f, 0.45f), true);
+            StyleChildText(ui.shopPanel.transform, "ShopCoins", 36, new Color(1f, 0.88f, 0.30f), true);
+            for (int i = 0; i < 4; i++)
+            {
+                Transform card = ui.shopPanel.transform.Find($"UpgradeCard_{i}");
+                if (card != null)
+                {
+                    if (card.TryGetComponent<Image>(out Image cImg))
+                        ApplySlicedSprite(cImg, sprGreyDepth ?? sprGreyFlat, new Color(0.14f, 0.21f, 0.32f, 0.96f));
+                    StyleChildText(card, "Info", 24, Color.white, true);
+                    StyleButtonKenney(card, "BuyBtn", sprGreen, Color.white, 24);
+                }
+            }
+            StyleButtonKenney(ui.shopPanel.transform, "ShopBackBtn", sprRed, Color.white, 32);
+        }
+
+        // 5. Pause Panel Makeover
+        if (ui.pausePanel != null)
+        {
+            StylePanelBackdrop(ui.pausePanel, new Color(0.03f, 0.06f, 0.12f, 0.84f));
+            StyleChildText(ui.pausePanel.transform, "PauseTitle", 52, Color.white, true);
+            StyleButtonKenney(ui.pausePanel.transform, "ResumeBtn", sprGreen, Color.white, 34);
+            StyleButtonKenney(ui.pausePanel.transform, "PauseRetryBtn", sprYellow, Color.white, 32);
+            StyleButtonKenney(ui.pausePanel.transform, "PauseCreditsBtn", sprBlue, Color.white, 32);
+            StyleButtonKenney(ui.pausePanel.transform, "PauseMenuBtn", sprRed, Color.white, 32);
+        }
+
+        // 6. Settings Panel Makeover
+        if (ui.settingsPanel != null)
+        {
+            StylePanelBackdrop(ui.settingsPanel, new Color(0.06f, 0.10f, 0.18f, 0.94f));
+            StyleChildText(ui.settingsPanel.transform, "SetHeader", 48, new Color(0.75f, 0.95f, 1f), true);
+            StyleChildText(ui.settingsPanel.transform, "MasterLbl", 32, Color.white, true);
+            StyleChildText(ui.settingsPanel.transform, "SfxLbl", 32, Color.white, true);
+            StyleButtonKenney(ui.settingsPanel.transform, "SetBackBtn", sprGreen, Color.white, 32);
+        }
+
+        // 7. Credits Panel Makeover
+        if (ui.creditsPanel != null)
+        {
+            StyleButtonKenney(ui.creditsPanel.transform, "CreditsBackBtn", sprGreen, Color.white, 34);
+        }
+
+        // 8. Victory / GameOver (EndRunPanel) & Mock Ad Panel Makeover
+        if (ui.endRunPanel != null)
+        {
+            StylePanelBackdrop(ui.endRunPanel, new Color(0.04f, 0.08f, 0.15f, 0.92f));
+            StyleChildText(ui.endRunPanel.transform, "EndTitle", 56, Color.white, true);
+            StyleChildText(ui.endRunPanel.transform, "EndSummary", 32, Color.white, true);
+            StyleButtonKenney(ui.endRunPanel.transform, "WatchAdBtn", sprYellow, Color.white, 28);
+            StyleButtonKenney(ui.endRunPanel.transform, "NextLevelBtn", sprGreen, Color.white, 32);
+            StyleButtonKenney(ui.endRunPanel.transform, "RetryEndBtn", sprBlue, Color.white, 32);
+            StyleButtonKenney(ui.endRunPanel.transform, "ShopEndBtn", sprYellow, Color.white, 32);
+        }
+
+        if (ui.mockAdPanel != null)
+        {
+            StyleButtonKenney(ui.mockAdPanel.transform, "CloseAdBtn", sprGreen, Color.white, 32);
+        }
+
+        // 9. Attach smooth hover/press UIButtonFeedback to every Button in the Canvas
+        foreach (Button btn in canvas.GetComponentsInChildren<Button>(true))
+        {
+            if (btn.GetComponent<UIButtonFeedback>() == null)
+            {
+                btn.gameObject.AddComponent<UIButtonFeedback>();
+            }
+            EditorUtility.SetDirty(btn.gameObject);
+        }
+    }
+
+    private static Text CreateOrUpdateDailyBadge(
+        Transform parent,
+        string name,
+        Vector2 anchorMin,
+        Vector2 anchorMax,
+        Vector2 anchoredPos,
+        Vector2 sizeDelta,
+        Sprite sprite,
+        Font font,
+        int fontSize)
+    {
+        Transform existing = parent.Find(name);
+        GameObject badgeObj = existing != null ? existing.gameObject : new GameObject(name);
+        if (existing == null) badgeObj.transform.SetParent(parent, false);
+
+        Image img = badgeObj.GetComponent<Image>() ?? badgeObj.AddComponent<Image>();
+        SetRect(img.rectTransform, anchorMin, anchorMax, anchoredPos, sizeDelta);
+        ApplySlicedSprite(img, sprite, new Color(0.08f, 0.14f, 0.24f, 0.86f));
+        img.raycastTarget = false;
+
+        Transform txtTr = badgeObj.transform.Find("DailyText");
+        Text txt;
+        if (txtTr == null)
+        {
+            txt = CreateText(badgeObj.transform, "DailyText", "Checking Daily Challenge...", font, fontSize, new Color(1f, 0.92f, 0.45f));
+        }
+        else
+        {
+            txt = txtTr.GetComponent<Text>() ?? txtTr.gameObject.AddComponent<Text>();
+        }
+
+        txt.font = font;
+        txt.fontSize = fontSize;
+        txt.fontStyle = FontStyle.Bold;
+        txt.alignment = TextAnchor.MiddleCenter;
+        txt.resizeTextForBestFit = true;
+        txt.resizeTextMinSize = 14;
+        txt.resizeTextMaxSize = fontSize;
+        txt.raycastTarget = false;
+        StretchFull(txt.rectTransform);
+        txt.rectTransform.offsetMin = new Vector2(14f, 4f);
+        txt.rectTransform.offsetMax = new Vector2(-14f, -4f);
+        ApplyTextOutlineAndShadow(txt.gameObject, new Color(0f, 0f, 0f, 0.80f), new Color(0f, 0f, 0f, 0.65f));
+        EditorUtility.SetDirty(txt);
+        return txt;
+    }
+
+    private static void StylePanelBackdrop(GameObject panel, Color color)
+    {
+        if (panel != null && panel.TryGetComponent<Image>(out Image img))
+        {
+            img.color = color;
+            EditorUtility.SetDirty(img);
+        }
+    }
+
+    private static void ApplySlicedSprite(Image img, Sprite sprite, Color tint)
+    {
+        if (img == null) return;
+        if (sprite != null)
+        {
+            img.sprite = sprite;
+            img.type = Image.Type.Sliced;
+        }
+        img.color = tint;
+        EditorUtility.SetDirty(img);
+    }
+
+    private static void StyleButtonKenney(Transform parent, string childName, Sprite sprite, Color tint, int fontSize)
+    {
+        Transform t = parent.Find(childName);
+        if (t == null) return;
+        if (t.TryGetComponent<Image>(out Image img))
+        {
+            ApplySlicedSprite(img, sprite, tint);
+        }
+        if (t.TryGetComponent<Button>(out Button btn))
+        {
+            StyleButtonLabel(btn, fontSize);
+            if (btn.GetComponent<UIButtonFeedback>() == null)
+                btn.gameObject.AddComponent<UIButtonFeedback>();
+            EditorUtility.SetDirty(btn);
+        }
+    }
+
+    private static void StyleButtonLabel(Button btn, int fontSize)
+    {
+        if (btn == null) return;
+        Text txt = btn.GetComponentInChildren<Text>(true);
+        if (txt != null)
+        {
+            txt.fontSize = fontSize;
+            txt.fontStyle = FontStyle.Bold;
+            txt.color = Color.white;
+            txt.resizeTextForBestFit = true;
+            txt.resizeTextMinSize = 15;
+            txt.resizeTextMaxSize = fontSize;
+            ApplyTextOutlineAndShadow(txt.gameObject, new Color(0f, 0f, 0f, 0.80f), new Color(0f, 0f, 0f, 0.65f));
+            EditorUtility.SetDirty(txt);
+        }
+    }
+
+    private static void StyleChildText(Transform parent, string childName, int fontSize, Color color, bool bold)
+    {
+        Transform t = parent.Find(childName);
+        if (t == null || !t.TryGetComponent<Text>(out Text txt)) return;
+        txt.fontSize = fontSize;
+        txt.color = color;
+        txt.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+        ApplyTextOutlineAndShadow(txt.gameObject, new Color(0f, 0f, 0f, 0.80f), new Color(0f, 0f, 0f, 0.65f));
+        EditorUtility.SetDirty(txt);
+    }
+
+    private static void SetChildRect(Transform parent, string childName, Vector2 anchorMin, Vector2 anchorMax, Vector2 anchoredPos, Vector2 sizeDelta)
+    {
+        Transform t = parent.Find(childName);
+        if (t != null && t.TryGetComponent<RectTransform>(out RectTransform rt))
+        {
+            SetRect(rt, anchorMin, anchorMax, anchoredPos, sizeDelta);
+            EditorUtility.SetDirty(rt);
+        }
+    }
+
+    private static void ApplyStylizedGoldTitleEffects(GameObject go)
+    {
+        UITextGradient grad = go.GetComponent<UITextGradient>() ?? go.AddComponent<UITextGradient>();
+        grad.topColor = new Color32(255, 253, 240, 255);
+        grad.bottomColor = new Color32(255, 198, 56, 255);
+
+        Outline outline = go.GetComponent<Outline>() ?? go.AddComponent<Outline>();
+        outline.effectColor = new Color(0.04f, 0.10f, 0.24f, 0.96f);
+        outline.effectDistance = new Vector2(3f, -3f);
+
+        Shadow shadow = go.GetComponent<Shadow>() ?? go.AddComponent<Shadow>();
+        shadow.effectColor = new Color(0.02f, 0.05f, 0.12f, 0.78f);
+        shadow.effectDistance = new Vector2(0f, -6f);
+
+        EditorUtility.SetDirty(go);
+    }
+
+    private static T CreateOrLoadAsset<T>(string path) where T : ScriptableObject
+    {
+        T asset = AssetDatabase.LoadAssetAtPath<T>(path);
+        if (asset == null)
+        {
+            asset = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(asset, path);
+        }
+        return asset;
+    }
+
+    private static GameObject CreatePanel(Transform parent, string name, Color color)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        Image img = go.AddComponent<Image>();
+        img.color = color;
+        StretchFull(img.rectTransform);
+        return go;
+    }
+
+    private static Text CreateText(Transform parent, string name, string content, Font font, int size, Color color)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        Text t = go.AddComponent<Text>();
+        t.text = content;
+        t.font = font;
+        t.fontSize = size;
+        t.color = color;
+        t.alignment = TextAnchor.MiddleCenter;
+        return t;
+    }
+
+    private static Button CreateButton(Transform parent, string name, string label, Font font, int fontSize, Color bgColor, Color txtColor)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        Image img = go.AddComponent<Image>();
+        img.color = bgColor;
+        Button btn = go.AddComponent<Button>();
+        btn.targetGraphic = img;
+
+        Text t = CreateText(go.transform, "Label", label, font, fontSize, txtColor);
+        t.fontStyle = FontStyle.Bold;
+        StretchFull(t.rectTransform);
+        return btn;
+    }
+
+    private static Slider CreateInteractiveSlider(Transform parent, string name, Vector2 anchorPos)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        RectTransform rt = go.AddComponent<RectTransform>();
+        SetRect(rt, anchorPos, anchorPos, Vector2.zero, new Vector2(640, 50));
+
+        Image bg = go.AddComponent<Image>();
+        bg.color = new Color(0.25f, 0.25f, 0.30f);
+
+        GameObject fillArea = new GameObject("FillArea");
+        fillArea.transform.SetParent(go.transform, false);
+        StretchFull(fillArea.AddComponent<RectTransform>());
+
+        GameObject fill = new GameObject("Fill");
+        fill.transform.SetParent(fillArea.transform, false);
+        Image fillImg = fill.AddComponent<Image>();
+        fillImg.color = new Color(0.2f, 0.75f, 0.95f);
+        StretchFull(fillImg.rectTransform);
+
+        GameObject handleArea = new GameObject("HandleArea");
+        handleArea.transform.SetParent(go.transform, false);
+        StretchFull(handleArea.AddComponent<RectTransform>());
+
+        GameObject handle = new GameObject("Handle");
+        handle.transform.SetParent(handleArea.transform, false);
+        Image hImg = handle.AddComponent<Image>();
+        hImg.color = Color.white;
+        hImg.rectTransform.sizeDelta = new Vector2(44, 64);
+
+        Slider sl = go.AddComponent<Slider>();
+        sl.fillRect = fillImg.rectTransform;
+        sl.handleRect = hImg.rectTransform;
+        sl.targetGraphic = hImg;
+        sl.minValue = 0f;
+        sl.maxValue = 1f;
+        return sl;
+    }
+
+    private static void StretchFull(RectTransform rt)
+    {
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+    }
+
+    private static void SetRect(RectTransform rt, Vector2 anchorMin, Vector2 anchorMax, Vector2 anchoredPos, Vector2 sizeDelta)
+    {
+        rt.anchorMin = anchorMin;
+        rt.anchorMax = anchorMax;
+        rt.anchoredPosition = anchoredPos;
+        rt.sizeDelta = sizeDelta;
+    }
+}

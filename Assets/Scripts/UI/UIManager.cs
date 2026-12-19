@@ -1,0 +1,404 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.UI;
+
+namespace CanalKeeper
+{
+    public class UIManager : MonoBehaviour
+    {
+        [Header("Screens")]
+        public GameObject splashPanel;
+        public GameObject mainMenuPanel;
+        public GameObject levelSelectPanel;
+        public GameObject gameplayHudPanel;
+        public GameObject pausePanel;
+        public GameObject endRunPanel;
+        public GameObject shopPanel;
+        public GameObject settingsPanel;
+        public GameObject creditsPanel;
+        public GameObject mockAdPanel;
+        public GameObject offlineBannerPanel;
+
+        [Header("HUD Elements")]
+        public Text hudStageTitleText;
+        public Text hudMoneyText;
+        public Text hudIncomeRateText;
+        public Text hudDamButtonText;
+        public Slider hudWaterQualitySlider;
+        public Image hudWaterQualityFill;
+
+        [Header("Splash Screen UI")]
+        public RectTransform splashTitleCard;
+        public Slider splashLoadingSlider;
+        public Text splashLoadingLabel;
+
+        [Header("Meta Currency & Daily Challenge Labels")]
+        public Text menuCoinsText;
+        public Text shopCoinsText;
+        public Text offlineBannerText;
+        public Text menuDailyChallengeText;
+        public Text hudDailyChallengeText;
+
+        [Header("Level Select Buttons")]
+        public Button[] levelButtons;
+        public Text[] levelButtonLabels;
+
+        [Header("Shop Upgrade UI")]
+        public Text[] shopItemTitles;
+        public Text[] shopItemCosts;
+        public Button[] shopBuyButtons;
+
+        [Header("End Screen UI")]
+        public Text endTitleText;
+        public Text endSummaryText;
+        public Button watchAdButton;
+        public Text watchAdButtonText;
+        public Button nextLevelButton;
+
+        [Header("Mock Ad UI")]
+        public Text mockAdCountdownText;
+        public Button mockAdCloseButton;
+
+        [Header("Settings UI")]
+        public Slider masterVolumeSlider;
+        public Slider sfxVolumeSlider;
+        public Toggle sfxMuteToggle;
+
+        private void OnEnable()
+        {
+            WireButton("MainMenuPanel/PlayBtn", OnClickQuickPlay);
+            WireButton("MainMenuPanel/LevelsBtn", OnClickOpenLevelSelect);
+            WireButton("MainMenuPanel/ShopBtn", OnClickOpenShop);
+            WireButton("MainMenuPanel/SettingsBtn", OnClickOpenSettings);
+            WireButton("MainMenuPanel/CreditsBtn", OnClickOpenCredits);
+            WireButton("MainMenuPanel/OfflineBanner/OffOk", OnClickDismissOffline);
+
+            for (int i = 0; i < 10; i++)
+            {
+                int idx = i;
+                WireButton($"LevelSelectPanel/StageBtn_{i + 1}", () => OnClickSelectLevel(idx));
+            }
+            WireButton("LevelSelectPanel/LvlBackBtn", OnClickOpenMenu);
+
+            for (int i = 0; i < 4; i++)
+            {
+                int typeIdx = i;
+                WireButton($"ShopPanel/UpgradeCard_{i}/BuyBtn", () => OnClickBuyUpgrade(typeIdx));
+            }
+            WireButton("ShopPanel/ShopBackBtn", OnClickOpenMenu);
+
+            WireButton("SettingsPanel/SetBackBtn", OnClickOpenMenu);
+            WireButton("CreditsPanel/CreditsBackBtn", OnClickCloseCredits);
+
+            WireButton("GameplayHUD/PauseBtn", OnClickPause);
+            WireButton("GameplayHUD/DamToggleButton", OnClickToggleDam);
+
+            WireButton("PausePanel/ResumeBtn", OnClickResume);
+            WireButton("PausePanel/PauseRetryBtn", OnClickRetry);
+            WireButton("PausePanel/PauseCreditsBtn", OnClickOpenCredits);
+            WireButton("PausePanel/PauseMenuBtn", OnClickOpenMenu);
+
+            WireButton("EndRunPanel/WatchAdBtn", OnClickWatchMockAd);
+            WireButton("EndRunPanel/NextLevelBtn", OnClickNextLevel);
+            WireButton("EndRunPanel/RetryEndBtn", OnClickRetry);
+            WireButton("EndRunPanel/ShopEndBtn", OnClickOpenShop);
+            WireButton("MockAdPanel/CloseAdBtn", OnClickCloseMockAd);
+        }
+
+        private void WireButton(string path, UnityAction action)
+        {
+            GameObject canvasGo = GameObject.Find("Canvas");
+            if (canvasGo == null) return;
+            Transform t = canvasGo.transform.Find(path);
+            if (t != null && t.TryGetComponent<Button>(out Button btn))
+            {
+                btn.onClick.RemoveAllListeners();
+                btn.onClick.AddListener(action);
+            }
+        }
+
+        private void Start()
+        {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.OnStateChanged += HandleStateChanged;
+                GameManager.Instance.OnEconomyUpdated += RefreshAllUI;
+            }
+            if (DailyChallengeService.Instance != null)
+            {
+                DailyChallengeService.Instance.OnChallengeUpdated += RefreshDailyChallengeBadges;
+            }
+
+            if (masterVolumeSlider != null)
+            {
+                masterVolumeSlider.value = SaveSystem.Data.masterVolume;
+                masterVolumeSlider.onValueChanged.AddListener(v => {
+                    if (AudioManager.Instance != null) AudioManager.Instance.SetMasterVolume(v);
+                });
+            }
+            if (sfxVolumeSlider != null)
+            {
+                sfxVolumeSlider.value = SaveSystem.Data.sfxVolume;
+                sfxVolumeSlider.onValueChanged.AddListener(v => {
+                    if (AudioManager.Instance != null) AudioManager.Instance.SetSfxVolume(v);
+                });
+            }
+            if (sfxMuteToggle != null)
+            {
+                sfxMuteToggle.isOn = SaveSystem.Data.sfxMuted;
+                sfxMuteToggle.onValueChanged.AddListener(muted => {
+                    if (AudioManager.Instance != null) AudioManager.Instance.SetSfxMuted(muted);
+                });
+            }
+
+            HandleStateChanged(GameManager.Instance != null ? GameManager.Instance.CurrentState : GameState.Splash);
+            RefreshDailyChallengeBadges();
+            StartCoroutine(AutoAdvanceSplash());
+        }
+
+        private void OnDestroy()
+        {
+            if (DailyChallengeService.Instance != null)
+            {
+                DailyChallengeService.Instance.OnChallengeUpdated -= RefreshDailyChallengeBadges;
+            }
+        }
+
+        private void RefreshDailyChallengeBadges()
+        {
+            string msg = DailyChallengeService.Instance != null
+                ? DailyChallengeService.Instance.BannerText
+                : "Offline mode — playing standard rules";
+            bool isOnline = DailyChallengeService.Instance != null && DailyChallengeService.Instance.IsOnline;
+            Color badgeColor = isOnline ? new Color(1f, 0.92f, 0.45f) : new Color(0.84f, 0.90f, 0.96f);
+
+            if (menuDailyChallengeText != null)
+            {
+                menuDailyChallengeText.text = msg;
+                menuDailyChallengeText.color = badgeColor;
+            }
+            if (hudDailyChallengeText != null)
+            {
+                hudDailyChallengeText.text = msg;
+                hudDailyChallengeText.color = badgeColor;
+            }
+        }
+
+        private IEnumerator AutoAdvanceSplash()
+        {
+            const float totalDuration = 2.0f;
+            float elapsed = 0f;
+
+            if (splashTitleCard != null)
+            {
+                splashTitleCard.localScale = Vector3.one * 0.80f;
+            }
+            if (splashLoadingSlider != null)
+            {
+                splashLoadingSlider.value = 0f;
+            }
+
+            while (elapsed < totalDuration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float progress = Mathf.Clamp01(elapsed / totalDuration);
+
+                // Smooth gentle scale-in on the title card over the first 0.65s
+                if (splashTitleCard != null)
+                {
+                    float scaleT = Mathf.Clamp01(elapsed / 0.65f);
+                    float eased = 1f - Mathf.Pow(1f - scaleT, 3f);
+                    splashTitleCard.localScale = Vector3.Lerp(Vector3.one * 0.80f, Vector3.one, eased);
+                }
+
+                // Smoothly animate the Kenney loading bar over 2 seconds
+                if (splashLoadingSlider != null)
+                {
+                    splashLoadingSlider.value = Mathf.SmoothStep(0f, 1f, progress);
+                }
+
+                if (splashLoadingLabel != null)
+                {
+                    splashLoadingLabel.text = progress < 0.95f
+                        ? $"Loading Riverside Village... {Mathf.RoundToInt(progress * 100f)}%"
+                        : "Ready!";
+                }
+
+                yield return null;
+            }
+
+            if (splashTitleCard != null) splashTitleCard.localScale = Vector3.one;
+            if (splashLoadingSlider != null) splashLoadingSlider.value = 1f;
+
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState == GameState.Splash)
+            {
+                GameManager.Instance.SetState(GameState.MainMenu);
+            }
+        }
+
+        private void HandleStateChanged(GameState state)
+        {
+            if (splashPanel != null) splashPanel.SetActive(state == GameState.Splash);
+            if (mainMenuPanel != null) mainMenuPanel.SetActive(state == GameState.MainMenu);
+            if (levelSelectPanel != null) levelSelectPanel.SetActive(state == GameState.LevelSelect);
+            if (gameplayHudPanel != null) gameplayHudPanel.SetActive(state == GameState.Playing || state == GameState.Paused);
+            if (pausePanel != null) pausePanel.SetActive(state == GameState.Paused);
+            if (endRunPanel != null) endRunPanel.SetActive(state == GameState.Won || state == GameState.Lost);
+            if (shopPanel != null) shopPanel.SetActive(state == GameState.Shop);
+            if (settingsPanel != null) settingsPanel.SetActive(state == GameState.Settings);
+            if (creditsPanel != null) creditsPanel.SetActive(false);
+
+            if (offlineBannerPanel != null && GameManager.Instance != null)
+            {
+                bool showOffline = (state == GameState.MainMenu && GameManager.Instance.PendingOfflineCoins > 0);
+                offlineBannerPanel.SetActive(showOffline);
+                if (showOffline && offlineBannerText != null)
+                {
+                    offlineBannerText.text = $"Offline Earnings: +{NumberFormatter.Format(GameManager.Instance.PendingOfflineCoins)} Coins ({Mathf.FloorToInt((float)GameManager.Instance.PendingOfflineSeconds)}s away)";
+                }
+            }
+
+            RefreshAllUI();
+        }
+
+        public void RefreshAllUI()
+        {
+            if (GameManager.Instance == null) return;
+            GameManager gm = GameManager.Instance;
+
+            string coinsFormatted = $"Coins: {NumberFormatter.Format(SaveSystem.Data.metaCoins)}";
+            if (menuCoinsText != null) menuCoinsText.text = coinsFormatted;
+            if (shopCoinsText != null) shopCoinsText.text = coinsFormatted;
+            RefreshDailyChallengeBadges();
+
+            LevelStageData stage = gm.GetCurrentStage();
+            if (hudStageTitleText != null) hudStageTitleText.text = stage.stageTitle;
+            if (hudMoneyText != null) hudMoneyText.text = $"${NumberFormatter.Format(gm.CurrentRunMoney)} / ${NumberFormatter.Format(stage.targetMoney)}";
+            if (hudIncomeRateText != null) hudIncomeRateText.text = $"${NumberFormatter.Format(gm.GetTotalIncomePerSecond())}/s";
+            if (hudWaterQualitySlider != null) hudWaterQualitySlider.value = gm.CurrentWaterQuality / 100f;
+            if (hudWaterQualityFill != null) hudWaterQualityFill.color = gm.CurrentWaterQuality < 30f ? Color.red : Color.cyan;
+            if (hudDamButtonText != null)
+            {
+                hudDamButtonText.text = gm.IsDamClosed
+                    ? $"DAM: CLOSED (+{Mathf.RoundToInt((gm.GetDamMultiplier() - 1f) * 100)}% Income)"
+                    : "DAM: OPEN (Normal Flow)";
+            }
+
+            if (levelButtons != null && gm.stages != null)
+            {
+                for (int i = 0; i < levelButtons.Length && i < gm.stages.Length; i++)
+                {
+                    if (levelButtons[i] == null) continue;
+                    bool unlocked = (i + 1) <= SaveSystem.Data.unlockedLevel;
+                    levelButtons[i].interactable = unlocked;
+                    int stars = i < SaveSystem.Data.levelStars.Length ? SaveSystem.Data.levelStars[i] : 0;
+                    string starStr = new string('*', stars) + new string('-', 3 - stars);
+                    if (levelButtonLabels != null && i < levelButtonLabels.Length && levelButtonLabels[i] != null)
+                    {
+                        levelButtonLabels[i].text = unlocked
+                            ? $"{gm.stages[i].stageTitle}\n[{starStr}] Goal: ${NumberFormatter.Format(gm.stages[i].targetMoney)}"
+                            : $"LOCKED\nLevel {i + 1}";
+                    }
+                }
+            }
+
+            UpgradeType[] types =
+            {
+                UpgradeType.WheelTurbineOutput,
+                UpgradeType.CanalFlowEfficiency,
+                UpgradeType.WaterPurifierFilter,
+                UpgradeType.DamValveAutomation
+            };
+            if (shopItemTitles != null)
+            {
+                for (int i = 0; i < types.Length && i < shopItemTitles.Length; i++)
+                {
+                    UpgradeData data = gm.GetUpgradeData(types[i]);
+                    if (data == null || shopItemTitles[i] == null) continue;
+                    int lvl = gm.GetUpgradeLevel(types[i]);
+                    int cost = data.GetCostAtLevel(lvl);
+                    shopItemTitles[i].text = $"{data.upgradeName} (Lvl {lvl}/{data.maxLevel})\n{data.description}";
+                    if (shopItemCosts != null && i < shopItemCosts.Length && shopItemCosts[i] != null)
+                        shopItemCosts[i].text = lvl >= data.maxLevel ? "MAXED" : $"Upgrade: {NumberFormatter.Format(cost)} Coins";
+                    if (shopBuyButtons != null && i < shopBuyButtons.Length && shopBuyButtons[i] != null)
+                        shopBuyButtons[i].interactable = (lvl < data.maxLevel && SaveSystem.Data.metaCoins >= cost);
+                }
+            }
+
+            if (gm.CurrentState == GameState.Won || gm.CurrentState == GameState.Lost)
+            {
+                bool won = gm.CurrentState == GameState.Won;
+                if (endTitleText != null)
+                {
+                    endTitleText.text = won ? "STAGE COMPLETE!" : "CANAL POLLUTED!";
+                    endTitleText.color = won ? new Color(0.2f, 0.9f, 0.35f) : new Color(1f, 0.35f, 0.35f);
+                }
+                if (endSummaryText != null)
+                {
+                    endSummaryText.text = won
+                        ? $"Final Cash: ${NumberFormatter.Format(gm.CurrentRunMoney)}\nWater Quality: {Mathf.RoundToInt(gm.CurrentWaterQuality)}%\nReward Earned: +{NumberFormatter.Format(gm.LastRunEarnedMetaCoins)} Coins"
+                        : $"Water Quality dropped to 0%!\nConsolation Reward: +{NumberFormatter.Format(gm.LastRunEarnedMetaCoins)} Coins";
+                }
+                if (watchAdButton != null) watchAdButton.interactable = !gm.HasDoubledLastRun;
+                if (watchAdButtonText != null)
+                    watchAdButtonText.text = gm.HasDoubledLastRun ? "2X REWARD CLAIMED!" : "WATCH AD FOR 2X COINS (3s)";
+                if (nextLevelButton != null)
+                    nextLevelButton.gameObject.SetActive(won && (gm.CurrentLevelIndex + 1) < gm.stages.Length);
+            }
+        }
+
+        public void OnClickOpenMenu() => GameManager.Instance.SetState(GameState.MainMenu);
+        public void OnClickQuickPlay()
+        {
+            if (GameManager.Instance == null) return;
+            int targetIdx = Mathf.Clamp(SaveSystem.Data.unlockedLevel - 1, 0, Mathf.Max(0, GameManager.Instance.stages.Length - 1));
+            GameManager.Instance.StartLevel(targetIdx);
+        }
+        public void OnClickOpenLevelSelect() => GameManager.Instance.SetState(GameState.LevelSelect);
+        public void OnClickOpenShop() => GameManager.Instance.SetState(GameState.Shop);
+        public void OnClickOpenSettings() => GameManager.Instance.SetState(GameState.Settings);
+        public void OnClickOpenCredits() { if (creditsPanel != null) creditsPanel.SetActive(true); }
+        public void OnClickCloseCredits() { if (creditsPanel != null) creditsPanel.SetActive(false); }
+        public void OnClickPause() => GameManager.Instance.SetState(GameState.Paused);
+        public void OnClickResume() => GameManager.Instance.SetState(GameState.Playing);
+        public void OnClickRetry() => GameManager.Instance.StartLevel(GameManager.Instance.CurrentLevelIndex);
+        public void OnClickNextLevel() => GameManager.Instance.StartLevel(GameManager.Instance.CurrentLevelIndex + 1);
+        public void OnClickToggleDam() => GameManager.Instance.ToggleDam();
+        public void OnClickDismissOffline() => GameManager.Instance.ClearOfflineNotice();
+
+        public void OnClickSelectLevel(int idx) => GameManager.Instance.StartLevel(idx);
+        public void OnClickBuyUpgrade(int typeIndex) => GameManager.Instance.TryBuyMetaUpgrade((UpgradeType)typeIndex);
+
+        public void OnClickWatchMockAd()
+        {
+            if (mockAdPanel != null)
+            {
+                mockAdPanel.SetActive(true);
+                StartCoroutine(RunMockAdRoutine());
+            }
+        }
+
+        private IEnumerator RunMockAdRoutine()
+        {
+            if (mockAdCloseButton != null) mockAdCloseButton.interactable = false;
+            for (int sec = 3; sec >= 1; sec--)
+            {
+                if (mockAdCountdownText != null)
+                    mockAdCountdownText.text = $"SPONSORED AD PLAYING...\nReward unlocks in {sec}s";
+                yield return new WaitForSecondsRealtime(1f);
+            }
+
+            if (mockAdCountdownText != null)
+                mockAdCountdownText.text = "AD COMPLETE! 2X COINS GRANTED!";
+            if (mockAdCloseButton != null) mockAdCloseButton.interactable = true;
+
+            if (GameManager.Instance != null) GameManager.Instance.GrantMockAdDoubleReward();
+        }
+
+        public void OnClickCloseMockAd()
+        {
+            if (mockAdPanel != null) mockAdPanel.SetActive(false);
+        }
+    }
+}
