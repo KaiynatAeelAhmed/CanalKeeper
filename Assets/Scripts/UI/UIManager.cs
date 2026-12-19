@@ -44,6 +44,8 @@ namespace CanalKeeper
         [Header("Level Select Buttons")]
         public Button[] levelButtons;
         public Text[] levelButtonLabels;
+        public Sprite levelUnlockedTileSprite;
+        public Sprite levelLockedTileSprite;
 
         [Header("Shop Upgrade UI")]
         public Text[] shopItemTitles;
@@ -363,27 +365,64 @@ namespace CanalKeeper
                     bool unlocked = (i + 1) <= SaveSystem.Data.unlockedLevel;
                     btn.interactable = unlocked;
 
-                    if (btn.TryGetComponent<Image>(out Image cardImg))
-                    {
-                        cardImg.color = unlocked
-                            ? (i >= 8 ? new Color(1.0f, 0.78f, 0.28f, 1f) : new Color(0.28f, 0.72f, 0.98f, 1f))
-                            : new Color(0.18f, 0.24f, 0.34f, 0.90f);
-                    }
-
                     int stars = i < SaveSystem.Data.levelStars.Length ? SaveSystem.Data.levelStars[i] : 0;
-                    string starStr = new string('★', stars) + new string('☆', 3 - stars);
 
-                    if (levelButtonLabels != null && i < levelButtonLabels.Length && levelButtonLabels[i] != null)
+                    if (levelUnlockedTileSprite != null && levelLockedTileSprite != null)
                     {
-                        string shortTitle = gm.stages[i].stageTitle;
-                        int colonIdx = shortTitle.IndexOf(':');
-                        if (colonIdx >= 0 && colonIdx + 1 < shortTitle.Length)
-                            shortTitle = shortTitle.Substring(colonIdx + 1).Trim();
+                        if (btn.TryGetComponent<Image>(out Image cardImg))
+                        {
+                            cardImg.sprite = unlocked ? levelUnlockedTileSprite : levelLockedTileSprite;
+                            cardImg.color = Color.white;
+                        }
 
-                        levelButtonLabels[i].text = unlocked
-                            ? $"{shortTitle}\n${NumberFormatter.Format(gm.stages[i].targetMoney)}\n{starStr}"
-                            : $"LOCKED\nLevel {i + 1}\n☆☆☆";
-                        levelButtonLabels[i].color = unlocked ? Color.white : new Color(0.65f, 0.72f, 0.82f, 0.85f);
+                        Transform numTr = btn.transform.Find("NumberImg");
+                        if (numTr != null) numTr.gameObject.SetActive(unlocked);
+
+                        Transform lockTr = btn.transform.Find("PadlockImg");
+                        if (lockTr != null) lockTr.gameObject.SetActive(!unlocked);
+
+                        Transform starsTr = btn.transform.Find("StarsRow");
+                        if (starsTr != null)
+                        {
+                            starsTr.gameObject.SetActive(unlocked);
+                            if (unlocked)
+                            {
+                                for (int s = 0; s < 3; s++)
+                                {
+                                    Transform st = starsTr.Find($"Star_{s + 1}");
+                                    if (st != null && st.TryGetComponent<Image>(out Image sImg))
+                                    {
+                                        sImg.color = (s < stars)
+                                            ? Color.white
+                                            : new Color(0.22f, 0.16f, 0.12f, 0.45f);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if (btn.TryGetComponent<Image>(out Image cardImg))
+                        {
+                            cardImg.color = unlocked
+                                ? (i >= 8 ? new Color(1.0f, 0.78f, 0.28f, 1f) : new Color(0.28f, 0.72f, 0.98f, 1f))
+                                : new Color(0.18f, 0.24f, 0.34f, 0.90f);
+                        }
+
+                        string starStr = new string('★', stars) + new string('☆', 3 - stars);
+
+                        if (levelButtonLabels != null && i < levelButtonLabels.Length && levelButtonLabels[i] != null)
+                        {
+                            string shortTitle = gm.stages[i].stageTitle;
+                            int colonIdx = shortTitle.IndexOf(':');
+                            if (colonIdx >= 0 && colonIdx + 1 < shortTitle.Length)
+                                shortTitle = shortTitle.Substring(colonIdx + 1).Trim();
+
+                            levelButtonLabels[i].text = unlocked
+                                ? $"{shortTitle}\n${NumberFormatter.Format(gm.stages[i].targetMoney)}\n{starStr}"
+                                : $"LOCKED\nLevel {i + 1}\n☆☆☆";
+                            levelButtonLabels[i].color = unlocked ? Color.white : new Color(0.65f, 0.72f, 0.82f, 0.85f);
+                        }
                     }
                 }
             }
