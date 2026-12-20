@@ -138,11 +138,11 @@ namespace CanalKeeper
             if (worldLabel == null) return;
             if (!isBuilt)
             {
-                worldLabel.text = $"BUILD WHEEL\n${NumberFormatter.Format(GetNextActionCost())}";
+                worldLabel.text = $"BUILD WHEEL\n<color=#FFE680>${NumberFormatter.Format(GetNextActionCost())}</color>";
             }
             else
             {
-                worldLabel.text = $"{GetEvolutionTierName()} LVL {currentLevel}\n+${NumberFormatter.Format(GetCurrentOutput())}/s | UPG: ${NumberFormatter.Format(GetNextActionCost())}";
+                worldLabel.text = $"{GetEvolutionTierName()} LVL {currentLevel}\n<color=#FFE680>+${NumberFormatter.Format(GetCurrentOutput())}/s | UPG: ${NumberFormatter.Format(GetNextActionCost())}</color>";
             }
         }
     }

@@ -138,10 +138,10 @@ public static class CanalKeeperProjectBuilder
         if (ui != null && (ui.gameplayHudPanel != null && ui.gameplayHudPanel.transform.Find("HudCashCard") == null))
             return true;
 
-        if (ui != null && ui.mainMenuPanel != null)
+        if (ui != null && ui.gameplayHudPanel != null)
         {
-            Transform ribTr = FindChildRecursive(ui.mainMenuPanel.transform, "TitleRibbon");
-            if (ribTr != null && ribTr.TryGetComponent<RectTransform>(out RectTransform rRt) && rRt.anchoredPosition.y > -375f)
+            Transform bannerTr = ui.gameplayHudPanel.transform.Find("HudLevelBanner");
+            if (bannerTr != null && bannerTr.TryGetComponent<RectTransform>(out RectTransform bRt) && bRt.sizeDelta.x < 660f)
                 return true;
         }
 
@@ -4197,12 +4197,12 @@ public static class CanalKeeperProjectBuilder
         Transform oldCard = panel.Find("EndRunCard");
         if (oldCard != null) Object.DestroyImmediate(oldCard.gameObject);
 
-        // 1. Curved Translucent Dark Navy Container Card with Golden Inner Border
+        // 1. Curved Translucent Dark Navy Container Card with Golden Inner Border (Full, balanced 1080x1920 layout)
         GameObject cardObj = new GameObject("EndRunCard");
         cardObj.transform.SetParent(panel, false);
         Image cardImg = cardObj.AddComponent<Image>();
-        SetRect(cardImg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(860f, 1180f));
-        ApplySlicedSprite(cardImg, sprGreyDepth ?? sprGreyFlat, new Color(0.06f, 0.11f, 0.21f, 0.93f));
+        SetRect(cardImg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(940f, 1420f));
+        ApplySlicedSprite(cardImg, sprGreyDepth ?? sprGreyFlat, new Color(0.06f, 0.11f, 0.21f, 0.94f));
 
         GameObject borderObj = new GameObject("EndRunGoldBorder");
         borderObj.transform.SetParent(cardObj.transform, false);
@@ -4211,31 +4211,30 @@ public static class CanalKeeperProjectBuilder
         ApplySlicedSprite(borderImg, sprBorder ?? sprGreyFlat, new Color(1.0f, 0.82f, 0.26f, 0.90f));
         borderImg.raycastTarget = false;
 
-        // Vertical Layout container inside card (guarantees zero overlap!)
+        // Vertical Layout container inside card (even 26px spacing, centered, zero empty bottom gap!)
         GameObject contentObj = new GameObject("EndRunContent");
         contentObj.transform.SetParent(cardObj.transform, false);
         RectTransform cRt = contentObj.AddComponent<RectTransform>();
         StretchFull(cRt);
-        cRt.offsetMin = new Vector2(56f, 44f);
-        cRt.offsetMax = new Vector2(-56f, -44f);
+        cRt.offsetMin = new Vector2(40f, 44f);
+        cRt.offsetMax = new Vector2(-40f, -44f);
 
         VerticalLayoutGroup vlg = contentObj.AddComponent<VerticalLayoutGroup>();
-        vlg.spacing = 22f;
-        vlg.childAlignment = TextAnchor.UpperCenter;
+        vlg.spacing = 26f;
+        vlg.childAlignment = TextAnchor.MiddleCenter;
         vlg.childControlWidth = true;
         vlg.childControlHeight = false;
         vlg.childForceExpandWidth = true;
         vlg.childForceExpandHeight = false;
 
-        // 2. Single Clean Bubbly Arcade Header Title + Separate Subtitle (Zero double/ghost text!)
+        // 2. Single Clean Bubbly Arcade Header Title (~72pt bold) + Separate Subtitle (~40pt bold)
         if (titleTr != null)
         {
             titleTr.SetParent(contentObj.transform, false);
             LayoutElement le = GetOrAddComponent<LayoutElement>(titleTr.gameObject);
-            le.preferredHeight = 96f;
+            le.preferredHeight = 112f;
             if (titleTr.TryGetComponent<Text>(out Text endTitle))
             {
-                // Strip any stacked duplicate Outline/Shadow components first
                 foreach (Shadow sh in endTitle.GetComponents<Shadow>())
                 {
                     Object.DestroyImmediate(sh);
@@ -4243,13 +4242,13 @@ public static class CanalKeeperProjectBuilder
 
                 endTitle.font = font;
                 endTitle.text = "STAGE COMPLETE!";
-                endTitle.fontSize = 58;
+                endTitle.fontSize = 72;
                 endTitle.fontStyle = FontStyle.Bold;
                 endTitle.color = Color.white;
                 endTitle.alignment = TextAnchor.MiddleCenter;
                 endTitle.resizeTextForBestFit = true;
-                endTitle.resizeTextMinSize = 36;
-                endTitle.resizeTextMaxSize = 60;
+                endTitle.resizeTextMinSize = 48;
+                endTitle.resizeTextMaxSize = 76;
                 endTitle.raycastTarget = false;
 
                 UITextGradient grad = GetOrAddComponent<UITextGradient>(endTitle.gameObject);
@@ -4269,32 +4268,35 @@ public static class CanalKeeperProjectBuilder
             }
         }
 
-        // Clean separate subtitle line ("DAM GOOD JOB!" / "DRIED OUT!") with generous spacing
-        Text endSub = CreateText(contentObj.transform, "EndSubtitle", "DAM GOOD JOB!", font, 30, new Color(0.65f, 0.96f, 1.0f, 1f));
+        // Clean separate subtitle line ("DAM GOOD JOB!" / "DRIED OUT!" ~40pt bold)
+        Text endSub = CreateText(contentObj.transform, "EndSubtitle", "DAM GOOD JOB!", font, 40, new Color(0.65f, 0.96f, 1.0f, 1f));
         endSub.fontStyle = FontStyle.Bold;
+        endSub.resizeTextForBestFit = true;
+        endSub.resizeTextMinSize = 32;
+        endSub.resizeTextMaxSize = 44;
         endSub.raycastTarget = false;
         LayoutElement subLe = endSub.gameObject.AddComponent<LayoutElement>();
-        subLe.preferredHeight = 44f;
+        subLe.preferredHeight = 56f;
         Outline subOut = endSub.gameObject.AddComponent<Outline>();
         subOut.effectColor = new Color(0.04f, 0.08f, 0.20f, 0.92f);
-        subOut.effectDistance = new Vector2(1.4f, -1.4f);
+        subOut.effectDistance = new Vector2(1.5f, -1.5f);
         Shadow subSh = endSub.gameObject.AddComponent<Shadow>();
         subSh.effectColor = new Color(0.02f, 0.04f, 0.10f, 0.55f);
         subSh.effectDistance = new Vector2(0f, -2.5f);
         ui.endSubtitleText = endSub;
 
-        // 3. 3 Big Shiny Gold Stars below Header
+        // 3. 3 Big Shiny Gold Stars (~118-132px each, even spacing)
         GameObject starsRow = new GameObject("EndStarsRow");
         starsRow.transform.SetParent(contentObj.transform, false);
         RectTransform srRt = starsRow.AddComponent<RectTransform>();
-        srRt.sizeDelta = new Vector2(440f, 120f);
+        srRt.sizeDelta = new Vector2(520f, 140f);
         LayoutElement srLe = starsRow.AddComponent<LayoutElement>();
-        srLe.preferredHeight = 120f;
+        srLe.preferredHeight = 140f;
 
         ui.endStarIcons = new Image[3];
-        float[] starXs = { -135f, 0f, 135f };
+        float[] starXs = { -156f, 0f, 156f };
         float[] starYs = { -8f, 10f, -8f };
-        float[] starSizes = { 96f, 114f, 96f };
+        float[] starSizes = { 116f, 132f, 116f };
         for (int i = 0; i < 3; i++)
         {
             GameObject starObj = new GameObject($"Star_{i + 1}");
@@ -4313,14 +4315,14 @@ public static class CanalKeeperProjectBuilder
             ui.endStarIcons[i] = sImg;
         }
 
-        // 4. Clean Soft Cream Summary Pill
+        // 4. Wide Dark Status Box (~860x150px, bold white 34pt text)
         GameObject summaryPill = new GameObject("EndSummaryPill");
         summaryPill.transform.SetParent(contentObj.transform, false);
         Image spImg = summaryPill.AddComponent<Image>();
-        ApplySlicedSprite(spImg, sprGreyFlat, new Color(0.04f, 0.08f, 0.15f, 0.72f));
+        ApplySlicedSprite(spImg, sprGreyFlat, new Color(0.04f, 0.08f, 0.15f, 0.78f));
         spImg.raycastTarget = false;
         LayoutElement spLe = summaryPill.AddComponent<LayoutElement>();
-        spLe.preferredHeight = 180f;
+        spLe.preferredHeight = 152f;
 
         if (summaryTr != null)
         {
@@ -4328,21 +4330,24 @@ public static class CanalKeeperProjectBuilder
             if (summaryTr.TryGetComponent<Text>(out Text sumTxt))
             {
                 sumTxt.font = font;
-                sumTxt.fontSize = 31;
+                sumTxt.fontSize = 34;
                 sumTxt.fontStyle = FontStyle.Bold;
-                sumTxt.color = new Color(0.98f, 0.96f, 0.88f, 1f);
+                sumTxt.color = new Color(0.99f, 0.98f, 0.94f, 1f);
                 sumTxt.alignment = TextAnchor.MiddleCenter;
-                sumTxt.lineSpacing = 1.25f;
+                sumTxt.resizeTextForBestFit = true;
+                sumTxt.resizeTextMinSize = 26;
+                sumTxt.resizeTextMaxSize = 36;
+                sumTxt.lineSpacing = 1.28f;
                 sumTxt.raycastTarget = false;
                 StretchFull(sumTxt.rectTransform);
-                sumTxt.rectTransform.offsetMin = new Vector2(20f, 12f);
-                sumTxt.rectTransform.offsetMax = new Vector2(-20f, -12f);
+                sumTxt.rectTransform.offsetMin = new Vector2(24f, 12f);
+                sumTxt.rectTransform.offsetMax = new Vector2(-24f, -12f);
                 ApplyTextOutlineAndShadow(sumTxt.gameObject, new Color(0.03f, 0.06f, 0.12f, 0.92f), new Color(0f, 0f, 0f, 0.72f));
                 ui.endSummaryText = sumTxt;
             }
         }
 
-        // 5-8. Custom Sliced CanalKeeper_Buttons.png Buttons on EndRunPanel
+        // 5-8. Big Prominent Custom Sliced CanalKeeper_Buttons.png Buttons on EndRunPanel
         var customBtns = LoadCustomButtonSprites();
         Sprite sprAdCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_33");
         Sprite sprNextCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_15");
@@ -4350,14 +4355,14 @@ public static class CanalKeeperProjectBuilder
         Sprite sprShopCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_16");
         Sprite sprMenuCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_31");
 
-        // 5. Golden "WATCH AD FOR 2X COINS" Custom Button
+        // 5. Large Golden "WATCH AD FOR 2X COINS" Banner (~480x185px, Preserve Aspect ON)
         if (adTr != null)
         {
             adTr.SetParent(contentObj.transform, false);
             LayoutElement adLe = GetOrAddComponent<LayoutElement>(adTr.gameObject);
-            adLe.preferredHeight = 132f;
+            adLe.preferredHeight = 185f;
             if (sprAdCustom != null) ApplyCustomButtonSprite(adTr, sprAdCustom, true);
-            else StyleButtonKenney(contentObj.transform, "WatchAdBtn", sprYellow, new Color(1.0f, 0.78f, 0.16f, 1f), 28);
+            else StyleButtonKenney(contentObj.transform, "WatchAdBtn", sprYellow, new Color(1.0f, 0.78f, 0.16f, 1f), 32);
         }
 
         // 6. Teal/Green "NEXT LEVEL" Custom Button
@@ -4365,37 +4370,37 @@ public static class CanalKeeperProjectBuilder
         {
             nextTr.SetParent(contentObj.transform, false);
             LayoutElement nxLe = GetOrAddComponent<LayoutElement>(nextTr.gameObject);
-            nxLe.preferredHeight = 112f;
+            nxLe.preferredHeight = 132f;
             if (sprNextCustom != null) ApplyCustomButtonSprite(nextTr, sprNextCustom, true);
-            else StyleButtonKenney(contentObj.transform, "NextLevelBtn", sprGreen, Color.white, 36);
+            else StyleButtonKenney(contentObj.transform, "NextLevelBtn", sprGreen, Color.white, 38);
         }
 
-        // 7. Bottom Action Row: RETRY (Blue) | UPGRADE SHOP (Orange)
-        GameObject actionRow = CreateButtonRow(contentObj.transform, "EndActionRow", 104f, 22f);
+        // 7. Big Centered Action Row: RETRY & UPGRADE SHOP (~380x138px each, 35px gap)
+        GameObject actionRow = CreateButtonRow(contentObj.transform, "EndActionRow", 138f, 35f);
         if (retryTr != null)
         {
             retryTr.SetParent(actionRow.transform, false);
             if (sprRetryCustom != null) ApplyCustomButtonSprite(retryTr, sprRetryCustom, true);
-            else StyleButtonKenney(actionRow.transform, "RetryEndBtn", sprBlue, Color.white, 30);
+            else StyleButtonKenney(actionRow.transform, "RetryEndBtn", sprBlue, Color.white, 32);
         }
         if (shopTr != null)
         {
             shopTr.SetParent(actionRow.transform, false);
             if (sprShopCustom != null) ApplyCustomButtonSprite(shopTr, sprShopCustom, true);
-            else StyleButtonKenney(actionRow.transform, "ShopEndBtn", sprYellow, new Color(1.0f, 0.70f, 0.18f, 1f), 30);
+            else StyleButtonKenney(actionRow.transform, "ShopEndBtn", sprYellow, new Color(1.0f, 0.70f, 0.18f, 1f), 32);
         }
 
-        // 8. Centered Bottom "MAIN MENU" Custom Button
+        // 8. Large Centered "MAIN MENU" Button (~380x132px, Preserve Aspect ON)
         Button endMenuBtn = menuTr != null
             ? menuTr.GetComponent<Button>()
-            : CreateButton(contentObj.transform, "EndMainMenuBtn", "MAIN MENU", font, 28, Color.white, Color.white);
+            : CreateButton(contentObj.transform, "EndMainMenuBtn", "MAIN MENU", font, 32, Color.white, Color.white);
         endMenuBtn.transform.SetParent(contentObj.transform, false);
         LayoutElement emLe = GetOrAddComponent<LayoutElement>(endMenuBtn.gameObject);
-        emLe.preferredHeight = 96f;
+        emLe.preferredHeight = 132f;
         endMenuBtn.onClick.RemoveAllListeners();
         endMenuBtn.onClick.AddListener(ui.OnClickOpenMenu);
         if (sprMenuCustom != null) ApplyCustomButtonSprite(endMenuBtn.transform, sprMenuCustom, true);
-        else StyleButtonKenney(contentObj.transform, "EndMainMenuBtn", sprGreyGloss ?? sprGreyDepth, new Color(0.60f, 0.52f, 0.84f, 1f), 28);
+        else StyleButtonKenney(contentObj.transform, "EndMainMenuBtn", sprGreyGloss ?? sprGreyDepth, new Color(0.60f, 0.52f, 0.84f, 1f), 32);
     }
 
     private static System.Collections.Generic.Dictionary<string, Sprite> LoadCustomButtonSprites()
@@ -4459,11 +4464,11 @@ public static class CanalKeeperProjectBuilder
         rowRt.anchorMin = new Vector2(0.5f, 0f);
         rowRt.anchorMax = new Vector2(0.5f, 0f);
         rowRt.pivot = new Vector2(0.5f, 0f);
-        rowRt.anchoredPosition = new Vector2(0f, 174f);
-        rowRt.sizeDelta = new Vector2(1000f, 118f);
+        rowRt.anchoredPosition = new Vector2(0f, 178f);
+        rowRt.sizeDelta = new Vector2(1010f, 138f);
 
         HorizontalLayoutGroup hlg = rowObj.AddComponent<HorizontalLayoutGroup>();
-        hlg.spacing = 20f;
+        hlg.spacing = 16f;
         hlg.childAlignment = TextAnchor.MiddleCenter;
         hlg.childControlWidth = true;
         hlg.childControlHeight = true;
@@ -4503,20 +4508,21 @@ public static class CanalKeeperProjectBuilder
             btnSh.effectColor = new Color(0.08f, 0.04f, 0.01f, 0.60f);
             btnSh.effectDistance = new Vector2(0f, -5f);
 
-            Text label = CreateText(btnObj.transform, "WheelLabel", "BUILD WHEEL\n$50", font, 25, new Color(1.0f, 0.98f, 0.90f, 1f));
+            Text label = CreateText(btnObj.transform, "WheelLabel", "BUILD WHEEL\n<color=#FFE680>$50</color>", font, 26, Color.white);
+            label.supportRichText = true;
             label.fontStyle = FontStyle.Bold;
             label.alignment = TextAnchor.MiddleCenter;
             label.horizontalOverflow = HorizontalWrapMode.Wrap;
             label.verticalOverflow = VerticalWrapMode.Truncate;
             label.resizeTextForBestFit = true;
-            label.resizeTextMinSize = 16;
-            label.resizeTextMaxSize = 27;
-            label.lineSpacing = 1.15f;
+            label.resizeTextMinSize = 18;
+            label.resizeTextMaxSize = 28;
+            label.lineSpacing = 1.18f;
             label.raycastTarget = false;
             RectTransform lRt = label.rectTransform;
             StretchFull(lRt);
-            lRt.offsetMin = new Vector2(18f, 12f);
-            lRt.offsetMax = new Vector2(-18f, -12f);
+            lRt.offsetMin = new Vector2(16f, 12f);
+            lRt.offsetMax = new Vector2(-16f, -12f);
 
             Outline lblOut = label.gameObject.AddComponent<Outline>();
             lblOut.effectColor = new Color(0.18f, 0.08f, 0.02f, 0.96f);
@@ -4585,7 +4591,7 @@ public static class CanalKeeperProjectBuilder
             if (old != null) Object.DestroyImmediate(old.gameObject);
         }
 
-        // 2. TOP-CENTER: WOODEN LEVEL BANNER + COMPACT DAILY BONUS PILL (~14px gap below ribbon)
+        // 2. TOP-CENTER: PROMINENT WOODEN LEVEL BANNER (~680x110px) + DAILY BONUS PILL (~24pt gold)
         GameObject lvlBanner = new GameObject("HudLevelBanner");
         lvlBanner.transform.SetParent(hud, false);
         Image bannerImg = lvlBanner.AddComponent<Image>();
@@ -4593,8 +4599,8 @@ public static class CanalKeeperProjectBuilder
         lbRt.anchorMin = new Vector2(0.5f, 1f);
         lbRt.anchorMax = new Vector2(0.5f, 1f);
         lbRt.pivot = new Vector2(0.5f, 1f);
-        lbRt.anchoredPosition = new Vector2(0f, -22f);
-        lbRt.sizeDelta = new Vector2(580f, 88f);
+        lbRt.anchoredPosition = new Vector2(0f, -18f);
+        lbRt.sizeDelta = new Vector2(680f, 110f);
         if (sprWoodRibbon != null)
         {
             bannerImg.sprite = sprWoodRibbon;
@@ -4614,40 +4620,40 @@ public static class CanalKeeperProjectBuilder
             if (stageTitleTr.TryGetComponent<Text>(out Text stTxt))
             {
                 stTxt.font = font;
-                stTxt.fontSize = 26;
+                stTxt.fontSize = 36;
                 stTxt.fontStyle = FontStyle.Bold;
-                stTxt.color = new Color(1.0f, 0.96f, 0.80f, 1f);
+                stTxt.color = new Color(1.0f, 0.96f, 0.82f, 1f);
                 stTxt.alignment = TextAnchor.MiddleCenter;
                 stTxt.resizeTextForBestFit = true;
-                stTxt.resizeTextMinSize = 18;
-                stTxt.resizeTextMaxSize = 27;
+                stTxt.resizeTextMinSize = 26;
+                stTxt.resizeTextMaxSize = 38;
                 stTxt.raycastTarget = false;
                 RectTransform stRt = stTxt.rectTransform;
                 stRt.anchorMin = new Vector2(0f, 0f);
                 stRt.anchorMax = new Vector2(1f, 1f);
-                stRt.offsetMin = new Vector2(72f, 16f);
-                stRt.offsetMax = new Vector2(-72f, -14f);
+                stRt.offsetMin = new Vector2(78f, 18f);
+                stRt.offsetMax = new Vector2(-78f, -14f);
                 ApplyTextOutlineAndShadow(stTxt.gameObject, new Color(0.14f, 0.06f, 0.02f, 0.96f), new Color(0f, 0f, 0f, 0.72f));
                 ui.hudStageTitleText = stTxt;
             }
         }
 
-        // Compact dark blue/gold Daily Bonus pill (~14px gap below wooden ribbon, slimmer width)
+        // Daily Bonus pill (~24pt bright yellow/gold)
         ui.hudDailyChallengeText = CreateOrUpdateDailyBadge(
             hud,
             "HudDailyBadge",
             new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-            new Vector2(0f, -124f), new Vector2(390f, 38f),
+            new Vector2(0f, -140f), new Vector2(440f, 46f),
             sprBorder ?? sprGreyFlat,
-            font, 18);
+            font, 24);
         Transform dailyTr = hud.Find("HudDailyBadge");
         if (dailyTr != null && dailyTr.TryGetComponent<RectTransform>(out RectTransform dRt))
         {
             dRt.pivot = new Vector2(0.5f, 1f);
-            dRt.anchoredPosition = new Vector2(0f, -124f);
+            dRt.anchoredPosition = new Vector2(0f, -140f);
         }
 
-        // 3. TOP-LEFT: ROUNDED WOODEN/GOLD CASH & INCOME CONTAINER (26px left margin, 18px gap below Daily pill)
+        // 3. TOP-LEFT: PROMINENT CASH & INCOME WOODEN PILL (~470x146px, 36-38pt cash, 27pt income)
         GameObject cashCard = new GameObject("HudCashCard");
         cashCard.transform.SetParent(hud, false);
         Image cashBg = cashCard.AddComponent<Image>();
@@ -4655,8 +4661,8 @@ public static class CanalKeeperProjectBuilder
         ccRt.anchorMin = new Vector2(0f, 1f);
         ccRt.anchorMax = new Vector2(0f, 1f);
         ccRt.pivot = new Vector2(0f, 1f);
-        ccRt.anchoredPosition = new Vector2(26f, -180f);
-        ccRt.sizeDelta = new Vector2(470f, 140f);
+        ccRt.anchoredPosition = new Vector2(24f, -200f);
+        ccRt.sizeDelta = new Vector2(470f, 146f);
         if (sprWoodPlate != null)
         {
             cashBg.sprite = sprWoodPlate;
@@ -4670,11 +4676,11 @@ public static class CanalKeeperProjectBuilder
         }
         cashBg.raycastTarget = false;
 
-        // Gold coin icon comfortably INSIDE left edge of Cash Card
+        // Gold coin icon neatly inside left edge
         GameObject coinObj = new GameObject("CashCoinIcon");
         coinObj.transform.SetParent(cashCard.transform, false);
         Image coinImg = coinObj.AddComponent<Image>();
-        SetRect(coinImg.rectTransform, new Vector2(0f, 0.60f), new Vector2(0f, 0.60f), new Vector2(58f, 0f), new Vector2(52f, 52f));
+        SetRect(coinImg.rectTransform, new Vector2(0f, 0.60f), new Vector2(0f, 0.60f), new Vector2(56f, 0f), new Vector2(54f, 54f));
         if (sprCoin != null) coinImg.sprite = sprCoin;
         coinImg.color = new Color(1.0f, 0.86f, 0.22f, 1f);
         coinImg.raycastTarget = false;
@@ -4695,19 +4701,19 @@ public static class CanalKeeperProjectBuilder
             if (moneyTr.TryGetComponent<Text>(out Text mTxt))
             {
                 mTxt.font = font;
-                mTxt.fontSize = 29;
+                mTxt.fontSize = 36;
                 mTxt.fontStyle = FontStyle.Bold;
                 mTxt.color = Color.white;
                 mTxt.alignment = TextAnchor.MiddleLeft;
                 mTxt.resizeTextForBestFit = true;
-                mTxt.resizeTextMinSize = 18;
-                mTxt.resizeTextMaxSize = 30;
+                mTxt.resizeTextMinSize = 24;
+                mTxt.resizeTextMaxSize = 38;
                 mTxt.raycastTarget = false;
                 RectTransform mRt = mTxt.rectTransform;
                 mRt.anchorMin = new Vector2(0f, 0f);
                 mRt.anchorMax = new Vector2(1f, 1f);
-                mRt.offsetMin = new Vector2(98f, 70f);
-                mRt.offsetMax = new Vector2(-26f, -18f);
+                mRt.offsetMin = new Vector2(96f, 74f);
+                mRt.offsetMax = new Vector2(-22f, -16f);
                 ApplyTextOutlineAndShadow(mTxt.gameObject, new Color(0.14f, 0.06f, 0.02f, 0.96f), new Color(0f, 0f, 0f, 0.72f));
                 ui.hudMoneyText = mTxt;
             }
@@ -4719,25 +4725,25 @@ public static class CanalKeeperProjectBuilder
             if (incomeTr.TryGetComponent<Text>(out Text iTxt))
             {
                 iTxt.font = font;
-                iTxt.fontSize = 23;
+                iTxt.fontSize = 27;
                 iTxt.fontStyle = FontStyle.Bold;
                 iTxt.color = new Color(0.52f, 1.0f, 0.62f, 1f);
                 iTxt.alignment = TextAnchor.MiddleLeft;
                 iTxt.resizeTextForBestFit = true;
-                iTxt.resizeTextMinSize = 17;
-                iTxt.resizeTextMaxSize = 24;
+                iTxt.resizeTextMinSize = 20;
+                iTxt.resizeTextMaxSize = 29;
                 iTxt.raycastTarget = false;
                 RectTransform iRt = iTxt.rectTransform;
                 iRt.anchorMin = new Vector2(0f, 0f);
                 iRt.anchorMax = new Vector2(1f, 1f);
-                iRt.offsetMin = new Vector2(98f, 42f);
-                iRt.offsetMax = new Vector2(-26f, -66f);
+                iRt.offsetMin = new Vector2(96f, 40f);
+                iRt.offsetMax = new Vector2(-22f, -70f);
                 ApplyTextOutlineAndShadow(iTxt.gameObject, new Color(0.06f, 0.16f, 0.06f, 0.95f), new Color(0f, 0f, 0f, 0.65f));
                 ui.hudIncomeRateText = iTxt;
             }
         }
 
-        // Goal progress bar cleanly inset inside the bottom groove with RectMask2D so nothing sticks out!
+        // Goal progress bar cleanly inset inside the bottom groove with RectMask2D
         GameObject cashProgObj = new GameObject("CashGoalSlider");
         cashProgObj.transform.SetParent(cashCard.transform, false);
         Image cpTrack = cashProgObj.AddComponent<Image>();
@@ -4745,8 +4751,8 @@ public static class CanalKeeperProjectBuilder
         cpRt.anchorMin = new Vector2(0f, 0f);
         cpRt.anchorMax = new Vector2(1f, 0f);
         cpRt.pivot = new Vector2(0.5f, 0f);
-        cpRt.anchoredPosition = new Vector2(0f, 18f);
-        cpRt.sizeDelta = new Vector2(-68f, 18f);
+        cpRt.anchoredPosition = new Vector2(0f, 16f);
+        cpRt.sizeDelta = new Vector2(-64f, 20f);
         ApplySlicedSprite(cpTrack, sprSliderBg ?? sprGreyFlat, new Color(0.14f, 0.08f, 0.04f, 0.90f));
         cpTrack.raycastTarget = false;
         cashProgObj.AddComponent<RectMask2D>();
@@ -4773,7 +4779,7 @@ public static class CanalKeeperProjectBuilder
         cashSlider.fillRect = cpFill.rectTransform;
         ui.hudCashProgressSlider = cashSlider;
 
-        // 4. TOP-RIGHT: GLOSSY CYAN/BLUE WATER QUALITY CONTAINER (26px right margin, aligned Y = -180)
+        // 4. TOP-RIGHT: GLOSSY CYAN/BLUE WATER QUALITY CONTAINER (~470x146px, bright WHITE 26pt label, thicker blue bar)
         GameObject wqCard = new GameObject("HudWaterQualityCard");
         wqCard.transform.SetParent(hud, false);
         Image wqBg = wqCard.AddComponent<Image>();
@@ -4781,8 +4787,8 @@ public static class CanalKeeperProjectBuilder
         wqcRt.anchorMin = new Vector2(1f, 1f);
         wqcRt.anchorMax = new Vector2(1f, 1f);
         wqcRt.pivot = new Vector2(1f, 1f);
-        wqcRt.anchoredPosition = new Vector2(-26f, -180f);
-        wqcRt.sizeDelta = new Vector2(470f, 140f);
+        wqcRt.anchoredPosition = new Vector2(-24f, -200f);
+        wqcRt.sizeDelta = new Vector2(470f, 146f);
         ApplySlicedSprite(wqBg, sprBlue, new Color(0.22f, 0.74f, 0.98f, 0.96f));
         wqBg.raycastTarget = false;
 
@@ -4790,7 +4796,7 @@ public static class CanalKeeperProjectBuilder
         GameObject dropObj = new GameObject("WaterDropletIcon");
         dropObj.transform.SetParent(wqCard.transform, false);
         Image dropImg = dropObj.AddComponent<Image>();
-        SetRect(dropImg.rectTransform, new Vector2(0f, 0.56f), new Vector2(0f, 0.56f), new Vector2(54f, 0f), new Vector2(46f, 46f));
+        SetRect(dropImg.rectTransform, new Vector2(0f, 0.56f), new Vector2(0f, 0.56f), new Vector2(52f, 0f), new Vector2(48f, 48f));
         if (sprDrop != null) dropImg.sprite = sprDrop;
         dropImg.color = new Color(0.55f, 0.96f, 1.0f, 1f);
         dropImg.raycastTarget = false;
@@ -4802,19 +4808,19 @@ public static class CanalKeeperProjectBuilder
             {
                 wqTxt.font = font;
                 wqTxt.text = "WATER QUALITY: 100%";
-                wqTxt.fontSize = 21;
+                wqTxt.fontSize = 26;
                 wqTxt.fontStyle = FontStyle.Bold;
                 wqTxt.color = Color.white;
                 wqTxt.alignment = TextAnchor.MiddleLeft;
                 wqTxt.resizeTextForBestFit = true;
-                wqTxt.resizeTextMinSize = 16;
-                wqTxt.resizeTextMaxSize = 22;
+                wqTxt.resizeTextMinSize = 20;
+                wqTxt.resizeTextMaxSize = 27;
                 wqTxt.raycastTarget = false;
                 RectTransform wqlRt = wqTxt.rectTransform;
                 wqlRt.anchorMin = new Vector2(0f, 0f);
                 wqlRt.anchorMax = new Vector2(1f, 1f);
-                wqlRt.offsetMin = new Vector2(92f, 70f);
-                wqlRt.offsetMax = new Vector2(-26f, -22f);
+                wqlRt.offsetMin = new Vector2(90f, 74f);
+                wqlRt.offsetMax = new Vector2(-22f, -18f);
                 ApplyTextOutlineAndShadow(wqTxt.gameObject, new Color(0.03f, 0.12f, 0.24f, 0.96f), new Color(0f, 0f, 0f, 0.70f));
                 ui.hudWaterQualityLabel = wqTxt;
             }
@@ -4826,8 +4832,8 @@ public static class CanalKeeperProjectBuilder
             RectTransform wqsRt = wqSliderTr.GetComponent<RectTransform>();
             wqsRt.anchorMin = new Vector2(0f, 0f);
             wqsRt.anchorMax = new Vector2(1f, 1f);
-            wqsRt.offsetMin = new Vector2(92f, 26f);
-            wqsRt.offsetMax = new Vector2(-30f, -84f);
+            wqsRt.offsetMin = new Vector2(90f, 22f);
+            wqsRt.offsetMax = new Vector2(-26f, -84f);
             GetOrAddComponent<RectMask2D>(wqSliderTr.gameObject);
 
             if (wqSliderTr.TryGetComponent<Image>(out Image sBg))
@@ -4836,7 +4842,7 @@ public static class CanalKeeperProjectBuilder
                 ApplySlicedSprite(ui.hudWaterQualityFill, sprSliderFill ?? sprGreyFlat, new Color(0.24f, 0.90f, 1.0f, 1f));
         }
 
-        // Chunky rounded blue 3D square Pause Button (||) at far top-right corner (22px padding)
+        // Chunky rounded blue 3D square Pause Button (||) at far top-right corner
         if (pauseTr != null)
         {
             RectTransform pRt = pauseTr.GetComponent<RectTransform>();
@@ -4844,14 +4850,14 @@ public static class CanalKeeperProjectBuilder
             pRt.anchorMax = new Vector2(1f, 1f);
             pRt.pivot = new Vector2(1f, 1f);
             pRt.anchoredPosition = new Vector2(-22f, -22f);
-            pRt.sizeDelta = new Vector2(84f, 84f);
-            StyleButtonKenney(hud, "PauseBtn", sprSquareBlue ?? sprBlue, Color.white, 32);
+            pRt.sizeDelta = new Vector2(86f, 86f);
+            StyleButtonKenney(hud, "PauseBtn", sprSquareBlue ?? sprBlue, Color.white, 34);
         }
 
-        // 5. BOTTOM DAM TOGGLE BUTTON & 3 CARVED WOODEN WHEEL SLOT BOXES
+        // 5. PROMINENT BOTTOM DAM TOGGLE BUTTON (~420x126px, Preserve Aspect ON) & 3 CARVED WOODEN WHEEL BOXES
         Sprite sprDamOpen = GetCustomBtn(customBtns, "CanalKeeper_Buttons_29");
         Sprite sprDamClosed = GetCustomBtn(customBtns, "CanalKeeper_Buttons_36");
-        SetChildRect(hud, "DamToggleButton", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 82f), new Vector2(400f, 136f));
+        SetChildRect(hud, "DamToggleButton", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 82f), new Vector2(420f, 126f));
         Transform damTr = hud.Find("DamToggleButton");
         if (damTr != null && sprDamOpen != null)
         {
