@@ -138,10 +138,10 @@ public static class CanalKeeperProjectBuilder
         if (ui != null && (ui.gameplayHudPanel != null && ui.gameplayHudPanel.transform.Find("HudCashCard") == null))
             return true;
 
-        if (ui != null && ui.gameplayHudPanel != null)
+        if (ui != null && ui.endRunPanel != null)
         {
-            Transform bannerTr = ui.gameplayHudPanel.transform.Find("HudLevelBanner");
-            if (bannerTr != null && bannerTr.TryGetComponent<RectTransform>(out RectTransform bRt) && bRt.sizeDelta.x < 660f)
+            Transform cardTr = ui.endRunPanel.transform.Find("EndRunCard");
+            if (cardTr != null && cardTr.TryGetComponent<RectTransform>(out RectTransform cRt) && cRt.sizeDelta.y > 1220f)
                 return true;
         }
 
@@ -2003,14 +2003,17 @@ public static class CanalKeeperProjectBuilder
         TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
         if (importer != null)
         {
-            bool isLogo = assetPath == MainMenuLogoAssetPath;
-            int targetMaxSize = (assetPath == MainMenuBgAssetPath || assetPath == LevelSpritesheetPath) ? 4096 : 2048;
-            FilterMode targetFilter = isLogo ? FilterMode.Trilinear : FilterMode.Bilinear;
+            bool isMainSheet = assetPath == MainMenuLogoAssetPath
+                            || assetPath == MainMenuBgAssetPath
+                            || assetPath == LevelSpritesheetPath
+                            || assetPath == CustomButtonsSheetPath;
+            int targetMaxSize = (assetPath == MainMenuBgAssetPath || assetPath == LevelSpritesheetPath || assetPath == CustomButtonsSheetPath) ? 4096 : 2048;
+            FilterMode targetFilter = isMainSheet ? FilterMode.Trilinear : FilterMode.Bilinear;
             bool needsReimport = importer.textureType != TextureImporterType.Sprite
                                  || importer.spriteImportMode != SpriteImportMode.Single
                                  || importer.spriteBorder != border
-                                 || importer.mipmapEnabled != isLogo
-                                 || (isLogo && importer.mipmapFilter != TextureImporterMipFilter.KaiserFilter)
+                                 || importer.mipmapEnabled != isMainSheet
+                                 || (isMainSheet && importer.mipmapFilter != TextureImporterMipFilter.KaiserFilter)
                                  || importer.filterMode != targetFilter
                                  || importer.maxTextureSize != targetMaxSize
                                  || importer.textureCompression != TextureImporterCompression.Uncompressed;
@@ -2019,8 +2022,8 @@ public static class CanalKeeperProjectBuilder
                 importer.textureType = TextureImporterType.Sprite;
                 importer.spriteImportMode = SpriteImportMode.Single;
                 importer.spriteBorder = border;
-                importer.mipmapEnabled = isLogo;
-                if (isLogo) importer.mipmapFilter = TextureImporterMipFilter.KaiserFilter;
+                importer.mipmapEnabled = isMainSheet;
+                if (isMainSheet) importer.mipmapFilter = TextureImporterMipFilter.KaiserFilter;
                 importer.filterMode = targetFilter;
                 importer.maxTextureSize = targetMaxSize;
                 importer.textureCompression = TextureImporterCompression.Uncompressed;
@@ -2046,19 +2049,20 @@ public static class CanalKeeperProjectBuilder
                     TextureImporter ti = AssetImporter.GetAtPath(path) as TextureImporter;
                     if (ti == null) continue;
 
-                    bool isLogo = path.Equals(MainMenuLogoAssetPath, System.StringComparison.OrdinalIgnoreCase);
+                    bool isMainFour = path.Equals(MainMenuLogoAssetPath, System.StringComparison.OrdinalIgnoreCase)
+                                   || path.Equals(MainMenuBgAssetPath, System.StringComparison.OrdinalIgnoreCase)
+                                   || path.Equals(LevelSpritesheetPath, System.StringComparison.OrdinalIgnoreCase)
+                                   || path.Equals(CustomButtonsSheetPath, System.StringComparison.OrdinalIgnoreCase);
                     bool isHeroSheet = path.Equals(MainMenuBgAssetPath, System.StringComparison.OrdinalIgnoreCase)
                                     || path.Equals(LevelSpritesheetPath, System.StringComparison.OrdinalIgnoreCase)
                                     || path.Equals(CustomButtonsSheetPath, System.StringComparison.OrdinalIgnoreCase);
-                    bool wantMipmaps = path.Equals(CustomButtonsSheetPath, System.StringComparison.OrdinalIgnoreCase)
-                                    || isLogo;
                     int targetMaxSize = isHeroSheet ? 4096 : 2048;
-                    FilterMode targetFilter = isLogo ? FilterMode.Trilinear : FilterMode.Bilinear;
+                    FilterMode targetFilter = isMainFour ? FilterMode.Trilinear : FilterMode.Bilinear;
 
                     bool changed = false;
                     if (ti.filterMode != targetFilter) { ti.filterMode = targetFilter; changed = true; }
-                    if (ti.mipmapEnabled != wantMipmaps) { ti.mipmapEnabled = wantMipmaps; changed = true; }
-                    if (isLogo && ti.mipmapFilter != TextureImporterMipFilter.KaiserFilter) { ti.mipmapFilter = TextureImporterMipFilter.KaiserFilter; changed = true; }
+                    if (ti.mipmapEnabled != isMainFour) { ti.mipmapEnabled = isMainFour; changed = true; }
+                    if (isMainFour && ti.mipmapFilter != TextureImporterMipFilter.KaiserFilter) { ti.mipmapFilter = TextureImporterMipFilter.KaiserFilter; changed = true; }
                     if (ti.maxTextureSize != targetMaxSize) { ti.maxTextureSize = targetMaxSize; changed = true; }
                     if (ti.textureCompression != TextureImporterCompression.Uncompressed) { ti.textureCompression = TextureImporterCompression.Uncompressed; changed = true; }
                     if (ti.anisoLevel < 4) { ti.anisoLevel = 4; changed = true; }
@@ -4197,42 +4201,63 @@ public static class CanalKeeperProjectBuilder
         Transform oldCard = panel.Find("EndRunCard");
         if (oldCard != null) Object.DestroyImmediate(oldCard.gameObject);
 
-        // 1. Curved Translucent Dark Navy Container Card with Golden Inner Border (Full, balanced 1080x1920 layout)
+        // 1. Tight, Compact Carved Wooden Board (~920x1180 centered, zero giant empty gaps!)
+        var levelSprites = AssetDatabase.LoadAllAssetsAtPath(LevelSpritesheetPath)
+            .OfType<Sprite>()
+            .ToDictionary(s => s.name, s => s);
+        Sprite sprWoodBoard = levelSprites.TryGetValue("LevelUI_Spritesheet_0", out Sprite wb) ? wb : null;
+
         GameObject cardObj = new GameObject("EndRunCard");
         cardObj.transform.SetParent(panel, false);
         Image cardImg = cardObj.AddComponent<Image>();
-        SetRect(cardImg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(940f, 1420f));
-        ApplySlicedSprite(cardImg, sprGreyDepth ?? sprGreyFlat, new Color(0.06f, 0.11f, 0.21f, 0.94f));
+        SetRect(cardImg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920f, 1180f));
+        if (sprWoodBoard != null)
+        {
+            cardImg.sprite = sprWoodBoard;
+            cardImg.type = Image.Type.Simple;
+            cardImg.preserveAspect = false;
+            cardImg.color = new Color(0.88f, 0.76f, 0.62f, 0.98f);
+        }
+        else
+        {
+            ApplySlicedSprite(cardImg, sprGreyDepth ?? sprGreyFlat, new Color(0.28f, 0.17f, 0.09f, 0.96f));
+        }
+
+        Shadow boardShadow = cardObj.AddComponent<Shadow>();
+        boardShadow.effectColor = new Color(0.02f, 0.02f, 0.04f, 0.75f);
+        boardShadow.effectDistance = new Vector2(0f, -14f);
 
         GameObject borderObj = new GameObject("EndRunGoldBorder");
         borderObj.transform.SetParent(cardObj.transform, false);
         Image borderImg = borderObj.AddComponent<Image>();
         StretchFull(borderImg.rectTransform);
-        ApplySlicedSprite(borderImg, sprBorder ?? sprGreyFlat, new Color(1.0f, 0.82f, 0.26f, 0.90f));
+        ApplySlicedSprite(borderImg, sprBorder ?? sprGreyFlat, new Color(1.0f, 0.84f, 0.30f, 0.92f));
         borderImg.raycastTarget = false;
 
-        // Vertical Layout container inside card (even 26px spacing, centered, zero empty bottom gap!)
+        // Clean Vertical Layout container (40px top/bottom, 50px left/right; exact child widths preserved!)
         GameObject contentObj = new GameObject("EndRunContent");
         contentObj.transform.SetParent(cardObj.transform, false);
         RectTransform cRt = contentObj.AddComponent<RectTransform>();
         StretchFull(cRt);
-        cRt.offsetMin = new Vector2(40f, 44f);
-        cRt.offsetMax = new Vector2(-40f, -44f);
+        cRt.offsetMin = new Vector2(50f, 40f);
+        cRt.offsetMax = new Vector2(-50f, -40f);
 
         VerticalLayoutGroup vlg = contentObj.AddComponent<VerticalLayoutGroup>();
-        vlg.spacing = 26f;
+        vlg.spacing = 18f;
         vlg.childAlignment = TextAnchor.MiddleCenter;
-        vlg.childControlWidth = true;
+        vlg.childControlWidth = false;
         vlg.childControlHeight = false;
-        vlg.childForceExpandWidth = true;
+        vlg.childForceExpandWidth = false;
         vlg.childForceExpandHeight = false;
 
-        // 2. Single Clean Bubbly Arcade Header Title (~72pt bold) + Separate Subtitle (~40pt bold)
+        // 2. Huge Crisp Header Title (~74pt) + Compact Centered Sub-Ribbon (520x74, NOT stretched full width!)
         if (titleTr != null)
         {
             titleTr.SetParent(contentObj.transform, false);
+            titleTr.GetComponent<RectTransform>().sizeDelta = new Vector2(820f, 102f);
             LayoutElement le = GetOrAddComponent<LayoutElement>(titleTr.gameObject);
-            le.preferredHeight = 112f;
+            le.preferredWidth = 820f;
+            le.preferredHeight = 102f;
             if (titleTr.TryGetComponent<Text>(out Text endTitle))
             {
                 foreach (Shadow sh in endTitle.GetComponents<Shadow>())
@@ -4242,13 +4267,13 @@ public static class CanalKeeperProjectBuilder
 
                 endTitle.font = font;
                 endTitle.text = "STAGE COMPLETE!";
-                endTitle.fontSize = 72;
+                endTitle.fontSize = 74;
                 endTitle.fontStyle = FontStyle.Bold;
                 endTitle.color = Color.white;
                 endTitle.alignment = TextAnchor.MiddleCenter;
                 endTitle.resizeTextForBestFit = true;
-                endTitle.resizeTextMinSize = 48;
-                endTitle.resizeTextMaxSize = 76;
+                endTitle.resizeTextMinSize = 52;
+                endTitle.resizeTextMaxSize = 78;
                 endTitle.raycastTarget = false;
 
                 UITextGradient grad = GetOrAddComponent<UITextGradient>(endTitle.gameObject);
@@ -4257,46 +4282,57 @@ public static class CanalKeeperProjectBuilder
 
                 Outline tightOutline = endTitle.gameObject.AddComponent<Outline>();
                 tightOutline.effectColor = new Color(0.04f, 0.08f, 0.20f, 0.96f);
-                tightOutline.effectDistance = new Vector2(1.8f, -1.8f);
+                tightOutline.effectDistance = new Vector2(2.0f, -2.0f);
 
                 Shadow softShadow = endTitle.gameObject.AddComponent<Shadow>();
-                softShadow.effectColor = new Color(0.02f, 0.04f, 0.10f, 0.65f);
-                softShadow.effectDistance = new Vector2(0f, -3.5f);
+                softShadow.effectColor = new Color(0.02f, 0.04f, 0.10f, 0.68f);
+                softShadow.effectDistance = new Vector2(0f, -4.0f);
 
                 GetOrAddComponent<UIMenuPolishAnimator>(endTitle.gameObject);
                 ui.endTitleText = endTitle;
             }
         }
 
-        // Clean separate subtitle line ("DAM GOOD JOB!" / "DRIED OUT!" ~40pt bold)
-        Text endSub = CreateText(contentObj.transform, "EndSubtitle", "DAM GOOD JOB!", font, 40, new Color(0.65f, 0.96f, 1.0f, 1f));
+        // Compact Centered Sub-Ribbon (520x74px)
+        GameObject subRibbon = new GameObject("EndSubtitleRibbon");
+        subRibbon.transform.SetParent(contentObj.transform, false);
+        Image subRibImg = subRibbon.AddComponent<Image>();
+        subRibImg.rectTransform.sizeDelta = new Vector2(520f, 74f);
+        ApplySlicedSprite(subRibImg, sprBlue, new Color(0.18f, 0.62f, 0.94f, 1f));
+        subRibImg.raycastTarget = false;
+        LayoutElement subLe = subRibbon.AddComponent<LayoutElement>();
+        subLe.preferredWidth = 520f;
+        subLe.preferredHeight = 74f;
+        ui.endSubtitleRibbonImage = subRibImg;
+
+        Text endSub = CreateText(subRibbon.transform, "EndSubtitle", "DAM GOOD JOB!", font, 36, Color.white);
         endSub.fontStyle = FontStyle.Bold;
         endSub.resizeTextForBestFit = true;
-        endSub.resizeTextMinSize = 32;
-        endSub.resizeTextMaxSize = 44;
+        endSub.resizeTextMinSize = 28;
+        endSub.resizeTextMaxSize = 38;
         endSub.raycastTarget = false;
-        LayoutElement subLe = endSub.gameObject.AddComponent<LayoutElement>();
-        subLe.preferredHeight = 56f;
+        StretchFull(endSub.rectTransform);
         Outline subOut = endSub.gameObject.AddComponent<Outline>();
-        subOut.effectColor = new Color(0.04f, 0.08f, 0.20f, 0.92f);
+        subOut.effectColor = new Color(0.04f, 0.08f, 0.20f, 0.95f);
         subOut.effectDistance = new Vector2(1.5f, -1.5f);
         Shadow subSh = endSub.gameObject.AddComponent<Shadow>();
-        subSh.effectColor = new Color(0.02f, 0.04f, 0.10f, 0.55f);
+        subSh.effectColor = new Color(0.02f, 0.04f, 0.10f, 0.60f);
         subSh.effectDistance = new Vector2(0f, -2.5f);
         ui.endSubtitleText = endSub;
 
-        // 3. 3 Big Shiny Gold Stars (~118-132px each, even spacing)
+        // 3. 3 Centered Stars (~120px each, snug below subtitle bar)
         GameObject starsRow = new GameObject("EndStarsRow");
         starsRow.transform.SetParent(contentObj.transform, false);
         RectTransform srRt = starsRow.AddComponent<RectTransform>();
-        srRt.sizeDelta = new Vector2(520f, 140f);
+        srRt.sizeDelta = new Vector2(460f, 130f);
         LayoutElement srLe = starsRow.AddComponent<LayoutElement>();
-        srLe.preferredHeight = 140f;
+        srLe.preferredWidth = 460f;
+        srLe.preferredHeight = 130f;
 
         ui.endStarIcons = new Image[3];
-        float[] starXs = { -156f, 0f, 156f };
-        float[] starYs = { -8f, 10f, -8f };
-        float[] starSizes = { 116f, 132f, 116f };
+        float[] starXs = { -145f, 0f, 145f };
+        float[] starYs = { -6f, 8f, -6f };
+        float[] starSizes = { 118f, 130f, 118f };
         for (int i = 0; i < 3; i++)
         {
             GameObject starObj = new GameObject($"Star_{i + 1}");
@@ -4315,14 +4351,23 @@ public static class CanalKeeperProjectBuilder
             ui.endStarIcons[i] = sImg;
         }
 
-        // 4. Wide Dark Status Box (~860x150px, bold white 34pt text)
+        // 4. Stat Summary Box (800x145px, bold white/cream 34pt text)
         GameObject summaryPill = new GameObject("EndSummaryPill");
         summaryPill.transform.SetParent(contentObj.transform, false);
         Image spImg = summaryPill.AddComponent<Image>();
-        ApplySlicedSprite(spImg, sprGreyFlat, new Color(0.04f, 0.08f, 0.15f, 0.78f));
+        spImg.rectTransform.sizeDelta = new Vector2(800f, 145f);
+        ApplySlicedSprite(spImg, sprGreyFlat, new Color(0.18f, 0.11f, 0.06f, 0.90f));
         spImg.raycastTarget = false;
         LayoutElement spLe = summaryPill.AddComponent<LayoutElement>();
-        spLe.preferredHeight = 152f;
+        spLe.preferredWidth = 800f;
+        spLe.preferredHeight = 145f;
+
+        GameObject spBorderObj = new GameObject("SummaryGoldBorder");
+        spBorderObj.transform.SetParent(summaryPill.transform, false);
+        Image spBImg = spBorderObj.AddComponent<Image>();
+        StretchFull(spBImg.rectTransform);
+        ApplySlicedSprite(spBImg, sprBorder ?? sprGreyFlat, new Color(1.0f, 0.84f, 0.30f, 0.88f));
+        spBImg.raycastTarget = false;
 
         if (summaryTr != null)
         {
@@ -4330,9 +4375,10 @@ public static class CanalKeeperProjectBuilder
             if (summaryTr.TryGetComponent<Text>(out Text sumTxt))
             {
                 sumTxt.font = font;
+                sumTxt.supportRichText = true;
                 sumTxt.fontSize = 34;
                 sumTxt.fontStyle = FontStyle.Bold;
-                sumTxt.color = new Color(0.99f, 0.98f, 0.94f, 1f);
+                sumTxt.color = Color.white;
                 sumTxt.alignment = TextAnchor.MiddleCenter;
                 sumTxt.resizeTextForBestFit = true;
                 sumTxt.resizeTextMinSize = 26;
@@ -4342,12 +4388,12 @@ public static class CanalKeeperProjectBuilder
                 StretchFull(sumTxt.rectTransform);
                 sumTxt.rectTransform.offsetMin = new Vector2(24f, 12f);
                 sumTxt.rectTransform.offsetMax = new Vector2(-24f, -12f);
-                ApplyTextOutlineAndShadow(sumTxt.gameObject, new Color(0.03f, 0.06f, 0.12f, 0.92f), new Color(0f, 0f, 0f, 0.72f));
+                ApplyTextOutlineAndShadow(sumTxt.gameObject, new Color(0.06f, 0.03f, 0.01f, 0.95f), new Color(0f, 0f, 0f, 0.72f));
                 ui.endSummaryText = sumTxt;
             }
         }
 
-        // 5-8. Big Prominent Custom Sliced CanalKeeper_Buttons.png Buttons on EndRunPanel
+        // 5-8. HUGE FULL-WIDTH BUTTONS INSIDE 920px BOARD
         var customBtns = LoadCustomButtonSprites();
         Sprite sprAdCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_33");
         Sprite sprNextCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_15");
@@ -4355,52 +4401,96 @@ public static class CanalKeeperProjectBuilder
         Sprite sprShopCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_16");
         Sprite sprMenuCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_31");
 
-        // 5. Large Golden "WATCH AD FOR 2X COINS" Banner (~480x185px, Preserve Aspect ON)
+        // 5. BRIGHT OPAQUE Golden Ad Banner (640x160px, Preserve Aspect ON, RGB=255,255,255, A=255)
         if (adTr != null)
         {
             adTr.SetParent(contentObj.transform, false);
+            adTr.GetComponent<RectTransform>().sizeDelta = new Vector2(640f, 160f);
             LayoutElement adLe = GetOrAddComponent<LayoutElement>(adTr.gameObject);
-            adLe.preferredHeight = 185f;
+            adLe.preferredWidth = 640f;
+            adLe.preferredHeight = 160f;
             if (sprAdCustom != null) ApplyCustomButtonSprite(adTr, sprAdCustom, true);
-            else StyleButtonKenney(contentObj.transform, "WatchAdBtn", sprYellow, new Color(1.0f, 0.78f, 0.16f, 1f), 32);
+            else StyleButtonKenney(contentObj.transform, "WatchAdBtn", sprYellow, Color.white, 30);
+            if (adTr.TryGetComponent<Image>(out Image adImg)) adImg.color = Color.white;
+            if (adTr.TryGetComponent<Button>(out Button adBtn))
+            {
+                adBtn.interactable = true;
+                ColorBlock cb = adBtn.colors;
+                cb.normalColor = Color.white;
+                cb.highlightedColor = Color.white;
+                cb.selectedColor = Color.white;
+                adBtn.colors = cb;
+            }
         }
 
-        // 6. Teal/Green "NEXT LEVEL" Custom Button
+        // 6A. Victory Primary Giant Green "NEXT LEVEL" (640x155px, Preserve Aspect ON)
         if (nextTr != null)
         {
             nextTr.SetParent(contentObj.transform, false);
+            nextTr.GetComponent<RectTransform>().sizeDelta = new Vector2(640f, 155f);
             LayoutElement nxLe = GetOrAddComponent<LayoutElement>(nextTr.gameObject);
-            nxLe.preferredHeight = 132f;
+            nxLe.preferredWidth = 640f;
+            nxLe.preferredHeight = 155f;
             if (sprNextCustom != null) ApplyCustomButtonSprite(nextTr, sprNextCustom, true);
-            else StyleButtonKenney(contentObj.transform, "NextLevelBtn", sprGreen, Color.white, 38);
+            else StyleButtonKenney(contentObj.transform, "NextLevelBtn", sprGreen, Color.white, 36);
         }
 
-        // 7. Big Centered Action Row: RETRY & UPGRADE SHOP (~380x138px each, 35px gap)
-        GameObject actionRow = CreateButtonRow(contentObj.transform, "EndActionRow", 138f, 35f);
+        // 6B. Defeat Primary Giant Blue "RETRY" (640x155px, Preserve Aspect ON)
+        Button defRetryBtn = CreateButton(contentObj.transform, "DefeatRetryPrimaryBtn", "RETRY", font, 34, Color.white, Color.white);
+        defRetryBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(640f, 155f);
+        LayoutElement drLe = GetOrAddComponent<LayoutElement>(defRetryBtn.gameObject);
+        drLe.preferredWidth = 640f;
+        drLe.preferredHeight = 155f;
+        defRetryBtn.onClick.RemoveAllListeners();
+        defRetryBtn.onClick.AddListener(ui.OnClickRetry);
+        if (sprRetryCustom != null) ApplyCustomButtonSprite(defRetryBtn.transform, sprRetryCustom, true);
+        else StyleButtonKenney(contentObj.transform, "DefeatRetryPrimaryBtn", sprBlue, Color.white, 34);
+        ui.defeatRetryPrimaryButton = defRetryBtn;
+
+        // 7. Big Bottom Action Row (390x145px each, 30px spacing -> 810x145px total)
+        GameObject actionRow = CreateButtonRow(contentObj.transform, "EndActionRow", 145f, 30f);
+        actionRow.GetComponent<RectTransform>().sizeDelta = new Vector2(810f, 145f);
+        LayoutElement arLe = GetOrAddComponent<LayoutElement>(actionRow);
+        arLe.preferredWidth = 810f;
+        arLe.preferredHeight = 145f;
+
         if (retryTr != null)
         {
             retryTr.SetParent(actionRow.transform, false);
+            retryTr.GetComponent<RectTransform>().sizeDelta = new Vector2(390f, 145f);
             if (sprRetryCustom != null) ApplyCustomButtonSprite(retryTr, sprRetryCustom, true);
-            else StyleButtonKenney(actionRow.transform, "RetryEndBtn", sprBlue, Color.white, 32);
+            else StyleButtonKenney(actionRow.transform, "RetryEndBtn", sprBlue, Color.white, 30);
+            ui.retrySecondaryButton = retryTr.GetComponent<Button>();
         }
         if (shopTr != null)
         {
             shopTr.SetParent(actionRow.transform, false);
+            shopTr.GetComponent<RectTransform>().sizeDelta = new Vector2(390f, 145f);
             if (sprShopCustom != null) ApplyCustomButtonSprite(shopTr, sprShopCustom, true);
-            else StyleButtonKenney(actionRow.transform, "ShopEndBtn", sprYellow, new Color(1.0f, 0.70f, 0.18f, 1f), 32);
+            else StyleButtonKenney(actionRow.transform, "ShopEndBtn", sprYellow, Color.white, 30);
         }
+        Button defMenuBtn = CreateButton(actionRow.transform, "DefeatMenuSecondaryBtn", "MAIN MENU", font, 28, Color.white, Color.white);
+        defMenuBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(390f, 145f);
+        defMenuBtn.onClick.RemoveAllListeners();
+        defMenuBtn.onClick.AddListener(ui.OnClickOpenMenu);
+        if (sprMenuCustom != null) ApplyCustomButtonSprite(defMenuBtn.transform, sprMenuCustom, true);
+        else StyleButtonKenney(actionRow.transform, "DefeatMenuSecondaryBtn", sprGreyGloss ?? sprGreyDepth, Color.white, 28);
+        ui.defeatMenuSecondaryButton = defMenuBtn;
 
-        // 8. Large Centered "MAIN MENU" Button (~380x132px, Preserve Aspect ON)
+        // 8. Victory Bottom Centered "MAIN MENU" Button (390x135px, Preserve Aspect ON)
         Button endMenuBtn = menuTr != null
             ? menuTr.GetComponent<Button>()
-            : CreateButton(contentObj.transform, "EndMainMenuBtn", "MAIN MENU", font, 32, Color.white, Color.white);
+            : CreateButton(contentObj.transform, "EndMainMenuBtn", "MAIN MENU", font, 28, Color.white, Color.white);
         endMenuBtn.transform.SetParent(contentObj.transform, false);
+        endMenuBtn.GetComponent<RectTransform>().sizeDelta = new Vector2(390f, 135f);
         LayoutElement emLe = GetOrAddComponent<LayoutElement>(endMenuBtn.gameObject);
-        emLe.preferredHeight = 132f;
+        emLe.preferredWidth = 390f;
+        emLe.preferredHeight = 135f;
         endMenuBtn.onClick.RemoveAllListeners();
         endMenuBtn.onClick.AddListener(ui.OnClickOpenMenu);
         if (sprMenuCustom != null) ApplyCustomButtonSprite(endMenuBtn.transform, sprMenuCustom, true);
-        else StyleButtonKenney(contentObj.transform, "EndMainMenuBtn", sprGreyGloss ?? sprGreyDepth, new Color(0.60f, 0.52f, 0.84f, 1f), 32);
+        else StyleButtonKenney(contentObj.transform, "EndMainMenuBtn", sprGreyGloss ?? sprGreyDepth, Color.white, 28);
+        ui.victoryMenuBottomButton = endMenuBtn;
     }
 
     private static System.Collections.Generic.Dictionary<string, Sprite> LoadCustomButtonSprites()

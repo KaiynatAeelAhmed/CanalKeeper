@@ -60,11 +60,16 @@ namespace CanalKeeper
         [Header("End Screen UI")]
         public Text endTitleText;
         public Text endSubtitleText;
+        public Image endSubtitleRibbonImage;
         public Text endSummaryText;
         public Image[] endStarIcons;
         public Button watchAdButton;
         public Text watchAdButtonText;
         public Button nextLevelButton;
+        public Button defeatRetryPrimaryButton;
+        public Button retrySecondaryButton;
+        public Button defeatMenuSecondaryButton;
+        public Button victoryMenuBottomButton;
 
         [Header("Mock Ad UI")]
         public Text mockAdCountdownText;
@@ -128,8 +133,10 @@ namespace CanalKeeper
 
             WireButton("EndRunPanel/WatchAdBtn", OnClickWatchMockAd);
             WireButton("EndRunPanel/NextLevelBtn", OnClickNextLevel);
+            WireButton("EndRunPanel/DefeatRetryPrimaryBtn", OnClickRetry);
             WireButton("EndRunPanel/RetryEndBtn", OnClickRetry);
             WireButton("EndRunPanel/ShopEndBtn", OnClickOpenShop);
+            WireButton("EndRunPanel/DefeatMenuSecondaryBtn", OnClickOpenMenu);
             WireButton("EndRunPanel/EndMainMenuBtn", OnClickOpenMenu);
             WireButton("MockAdPanel/CloseAdBtn", OnClickCloseMockAd);
         }
@@ -536,9 +543,13 @@ namespace CanalKeeper
                 if (endSubtitleText != null)
                 {
                     endSubtitleText.text = won ? "DAM GOOD JOB!" : "DRIED OUT!";
-                    endSubtitleText.color = won
-                        ? new Color(0.65f, 0.96f, 1.0f, 1f)
-                        : new Color(1.0f, 0.72f, 0.56f, 1f);
+                    endSubtitleText.color = Color.white;
+                }
+                if (endSubtitleRibbonImage != null)
+                {
+                    endSubtitleRibbonImage.color = won
+                        ? new Color(0.18f, 0.62f, 0.94f, 1f)
+                        : new Color(0.84f, 0.24f, 0.18f, 1f);
                 }
 
                 // Update 3 big shiny gold stars based on performance
@@ -565,9 +576,10 @@ namespace CanalKeeper
 
                 if (endSummaryText != null)
                 {
+                    endSummaryText.supportRichText = true;
                     endSummaryText.text = won
-                        ? $"Final Cash: ${NumberFormatter.Format(gm.CurrentRunMoney)}\nWater Quality: {Mathf.RoundToInt(gm.CurrentWaterQuality)}%\nReward Earned: +{NumberFormatter.Format(gm.LastRunEarnedMetaCoins)} Coins"
-                        : $"Water Quality dropped to 0%!\nConsolation Reward: +{NumberFormatter.Format(gm.LastRunEarnedMetaCoins)} Coins";
+                        ? $"<color=#9BFF9E>Final Cash: ${NumberFormatter.Format(gm.CurrentRunMoney)}</color>   •   <color=#8CEEFF>Water Quality: {Mathf.RoundToInt(gm.CurrentWaterQuality)}%</color>\n<color=#FFE67A>Reward Earned: +{NumberFormatter.Format(gm.LastRunEarnedMetaCoins)} Coins</color>"
+                        : $"<color=#FFB38A>Water Quality dropped to 0%!</color>\n<color=#FFE67A>Consolation Reward: +{NumberFormatter.Format(gm.LastRunEarnedMetaCoins)} Coins</color>";
                 }
                 if (watchAdButton != null)
                 {
@@ -579,8 +591,18 @@ namespace CanalKeeper
                 }
                 if (watchAdButtonText != null && watchAdButtonText.gameObject.activeSelf)
                     watchAdButtonText.text = gm.HasDoubledLastRun ? "2X REWARD CLAIMED!" : "▶ WATCH AD FOR 2X COINS (+3s)";
+
+                // Dynamic Victory vs Defeat button hierarchy
                 if (nextLevelButton != null)
                     nextLevelButton.gameObject.SetActive(won && (gm.CurrentLevelIndex + 1) < gm.stages.Length);
+                if (defeatRetryPrimaryButton != null)
+                    defeatRetryPrimaryButton.gameObject.SetActive(!won);
+                if (retrySecondaryButton != null)
+                    retrySecondaryButton.gameObject.SetActive(won);
+                if (defeatMenuSecondaryButton != null)
+                    defeatMenuSecondaryButton.gameObject.SetActive(!won);
+                if (victoryMenuBottomButton != null)
+                    victoryMenuBottomButton.gameObject.SetActive(won);
             }
         }
 
