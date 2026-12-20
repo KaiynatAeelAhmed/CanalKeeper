@@ -24,6 +24,8 @@ namespace CanalKeeper
         public Text hudStageTitleText;
         public Text hudMoneyText;
         public Text hudIncomeRateText;
+        public Slider hudCashProgressSlider;
+        public Text hudWaterQualityLabel;
         public Text hudDamButtonText;
         public Image hudDamButtonImage;
         public Sprite damOpenSprite;
@@ -115,6 +117,9 @@ namespace CanalKeeper
 
             WireButton("GameplayHUD/PauseBtn", OnClickPause);
             WireButton("GameplayHUD/DamToggleButton", OnClickToggleDam);
+            WireButton("GameplayHUD/WheelSlotsHudRow/WheelSlotHudBtn_1", () => OnClickWheelSlotHud(0));
+            WireButton("GameplayHUD/WheelSlotsHudRow/WheelSlotHudBtn_2", () => OnClickWheelSlotHud(1));
+            WireButton("GameplayHUD/WheelSlotsHudRow/WheelSlotHudBtn_3", () => OnClickWheelSlotHud(2));
 
             WireButton("PausePanel/ResumeBtn", OnClickResume);
             WireButton("PausePanel/PauseRetryBtn", OnClickRetry);
@@ -348,11 +353,21 @@ namespace CanalKeeper
             RefreshDailyChallengeBadges();
 
             LevelStageData stage = gm.GetCurrentStage();
-            if (hudStageTitleText != null) hudStageTitleText.text = stage.stageTitle;
+            if (hudStageTitleText != null) hudStageTitleText.text = stage.stageTitle.ToUpperInvariant();
             if (hudMoneyText != null) hudMoneyText.text = $"${NumberFormatter.Format(gm.CurrentRunMoney)} / ${NumberFormatter.Format(stage.targetMoney)}";
-            if (hudIncomeRateText != null) hudIncomeRateText.text = $"${NumberFormatter.Format(gm.GetTotalIncomePerSecond())}/s";
+            if (hudIncomeRateText != null) hudIncomeRateText.text = $"+${NumberFormatter.Format(gm.GetTotalIncomePerSecond())}/s";
+            if (hudCashProgressSlider != null)
+            {
+                float progress = stage.targetMoney > 0.0 ? Mathf.Clamp01((float)(gm.CurrentRunMoney / stage.targetMoney)) : 0f;
+                hudCashProgressSlider.value = progress;
+            }
+            if (hudWaterQualityLabel != null)
+                hudWaterQualityLabel.text = $"WATER QUALITY: {Mathf.RoundToInt(gm.CurrentWaterQuality)}%";
             if (hudWaterQualitySlider != null) hudWaterQualitySlider.value = gm.CurrentWaterQuality / 100f;
-            if (hudWaterQualityFill != null) hudWaterQualityFill.color = gm.CurrentWaterQuality < 30f ? Color.red : Color.cyan;
+            if (hudWaterQualityFill != null)
+                hudWaterQualityFill.color = gm.CurrentWaterQuality < 30f
+                    ? new Color(1.0f, 0.30f, 0.25f, 1f)
+                    : new Color(0.24f, 0.90f, 1.0f, 1f);
             if (hudDamButtonImage != null && damOpenSprite != null && damClosedSprite != null)
             {
                 hudDamButtonImage.sprite = gm.IsDamClosed ? damClosedSprite : damOpenSprite;
@@ -595,6 +610,15 @@ namespace CanalKeeper
         public void OnClickRetry() => GameManager.Instance.StartLevel(GameManager.Instance.CurrentLevelIndex);
         public void OnClickNextLevel() => GameManager.Instance.StartLevel(GameManager.Instance.CurrentLevelIndex + 1);
         public void OnClickToggleDam() => GameManager.Instance.ToggleDam();
+        public void OnClickWheelSlotHud(int slotIndex)
+        {
+            if (GameManager.Instance == null || GameManager.Instance.CurrentState != GameState.Playing) return;
+            if (GameManager.Instance.wheelSlots != null && slotIndex >= 0 && slotIndex < GameManager.Instance.wheelSlots.Count)
+            {
+                WaterWheelSlot slot = GameManager.Instance.wheelSlots[slotIndex];
+                if (slot != null) slot.OnSlotClicked();
+            }
+        }
         public void OnClickDismissOffline()
         {
             if (GameManager.Instance != null) GameManager.Instance.ClearOfflineNotice();
