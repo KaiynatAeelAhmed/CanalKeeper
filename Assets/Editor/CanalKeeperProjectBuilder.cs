@@ -138,6 +138,13 @@ public static class CanalKeeperProjectBuilder
         if (ui != null && (ui.gameplayHudPanel != null && ui.gameplayHudPanel.transform.Find("HudCashCard") == null))
             return true;
 
+        if (ui != null && ui.mainMenuPanel != null)
+        {
+            Transform logoTr = FindChildRecursive(ui.mainMenuPanel.transform, "CanalKeeperLogo");
+            if (logoTr != null && logoTr.TryGetComponent<RectTransform>(out RectTransform lRt) && lRt.sizeDelta.x < 1020f)
+                return true;
+        }
+
         return false;
     }
 
@@ -3435,15 +3442,15 @@ public static class CanalKeeperProjectBuilder
             dbRt.anchoredPosition = new Vector2(28f, -28f);
         }
 
-        // 2. LARGE 3D TRANSPARENT TITLE LOGO (~88% of 1080px width = 950px) + RED RIBBON BELOW
+        // 2. LOWERED & ENLARGED 3D TRANSPARENT TITLE LOGO (1060x380, Preserve Aspect ON) + RED RIBBON BELOW
         GameObject titleGroup = new GameObject("TitleLogoGroup");
         titleGroup.transform.SetParent(mm, false);
         RectTransform tgRt = titleGroup.AddComponent<RectTransform>();
         tgRt.anchorMin = new Vector2(0.5f, 1f);
         tgRt.anchorMax = new Vector2(0.5f, 1f);
         tgRt.pivot = new Vector2(0.5f, 1f);
-        tgRt.anchoredPosition = new Vector2(0f, -96f);
-        tgRt.sizeDelta = new Vector2(1020f, 460f);
+        tgRt.anchoredPosition = new Vector2(0f, -138f);
+        tgRt.sizeDelta = new Vector2(1080f, 520f);
 
         Sprite logoSprite = File.Exists(MainMenuLogoAssetPath)
             ? LoadOrConfigureSlicedSprite(MainMenuLogoAssetPath, Vector4.zero)
@@ -3456,8 +3463,8 @@ public static class CanalKeeperProjectBuilder
         logoRt.anchorMin = new Vector2(0.5f, 1f);
         logoRt.anchorMax = new Vector2(0.5f, 1f);
         logoRt.pivot = new Vector2(0.5f, 1f);
-        logoRt.anchoredPosition = new Vector2(0f, 0f);
-        logoRt.sizeDelta = new Vector2(950f, 320f);
+        logoRt.anchoredPosition = new Vector2(0f, -10f);
+        logoRt.sizeDelta = new Vector2(1060f, 380f);
         if (logoSprite != null) logoImg.sprite = logoSprite;
         logoImg.preserveAspect = true;
         logoImg.color = Color.white;
@@ -3479,8 +3486,8 @@ public static class CanalKeeperProjectBuilder
         ribRt.anchorMin = new Vector2(0.5f, 1f);
         ribRt.anchorMax = new Vector2(0.5f, 1f);
         ribRt.pivot = new Vector2(0.5f, 1f);
-        ribRt.anchoredPosition = new Vector2(0f, -310f);
-        ribRt.sizeDelta = new Vector2(700f, 148f);
+        ribRt.anchoredPosition = new Vector2(0f, -346f);
+        ribRt.sizeDelta = new Vector2(710f, 152f);
         if (sprRedRibbon != null)
         {
             ribbonImg.sprite = sprRedRibbon;
@@ -3494,12 +3501,27 @@ public static class CanalKeeperProjectBuilder
         }
         ribbonImg.raycastTarget = false;
 
-        Text subTxt = CreateText(ribbonObj.transform, "SubtitleText", "WATER POWER TYCOON", font, 27, Color.white);
+        // Dead-center vertically inside the wide red band, cream-to-soft-gold gradient, tight burgundy outline
+        Text subTxt = CreateText(ribbonObj.transform, "SubtitleText", "WATER POWER TYCOON", font, 31, Color.white);
         subTxt.fontStyle = FontStyle.Bold;
+        subTxt.alignment = TextAnchor.MiddleCenter;
+        subTxt.resizeTextForBestFit = true;
+        subTxt.resizeTextMinSize = 22;
+        subTxt.resizeTextMaxSize = 34;
         subTxt.raycastTarget = false;
-        SetRect(subTxt.rectTransform, new Vector2(0.5f, 0.62f), new Vector2(0.5f, 0.62f), Vector2.zero, new Vector2(440f, 54f));
-        subTxt.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 0.8f);
-        ApplyTextOutlineAndShadow(subTxt.gameObject, new Color(0.18f, 0.03f, 0.03f, 0.96f), new Color(0f, 0f, 0f, 0.70f));
+        SetRect(subTxt.rectTransform, new Vector2(0.5f, 0.51f), new Vector2(0.5f, 0.51f), Vector2.zero, new Vector2(410f, 52f));
+
+        UITextGradient subGrad = GetOrAddComponent<UITextGradient>(subTxt.gameObject);
+        subGrad.topColor = new Color32(255, 248, 220, 255);    // #FFF8DC warm cream
+        subGrad.bottomColor = new Color32(255, 209, 102, 255); // #FFD166 soft gold
+
+        Outline subOut = GetOrAddComponent<Outline>(subTxt.gameObject);
+        subOut.effectColor = new Color(0.22f, 0.04f, 0.04f, 0.96f);
+        subOut.effectDistance = new Vector2(1.4f, -1.4f);
+
+        Shadow subSh = subTxt.gameObject.AddComponent<Shadow>();
+        subSh.effectColor = new Color(0.08f, 0.02f, 0.02f, 0.60f);
+        subSh.effectDistance = new Vector2(0f, -2.5f);
 
         // 3. CLEAN LAYOUTGROUP BUTTON STACK USING CUSTOM CanalKeeper_Buttons.png SPRITES
         GameObject stackObj = new GameObject("MenuButtonStack");
