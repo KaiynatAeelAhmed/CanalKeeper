@@ -1,0 +1,1870 @@
+fileFormatVersion: 2
+guid: 044737a0b1789b04da83880fa60d5460
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -4799880732817179066
+    second: CanalKeeper_Buttons_0
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 4
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 0
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 4096
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_0
+      rect:
+        serializedVersion: 2
+        x: 347
+        y: 1379
+        width: 1611
+        height: 349
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 64eb03487e5636db0800000000000000
+      internalID: -4799880732817179066
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_1
+      rect:
+        serializedVersion: 2
+        x: 1517
+        y: 1652
+        width: 111
+        height: 13
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 00f1c7aa9b65f164f9052f865d22f042
+      internalID: -418946329
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_2
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1482
+        width: 45
+        height: 164
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b3cdb8b1e7e09104abb30fdee639e7f7
+      internalID: -2092028635
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_3
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1503
+        width: 4
+        height: 6
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 23daf236ae6ebca44a45cb9e2f842aee
+      internalID: -1986170490
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_4
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1391
+        width: 30
+        height: 98
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ba8398b9a40c3b24c93e5e96e1dff9ea
+      internalID: -1288209017
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_5
+      rect:
+        serializedVersion: 2
+        x: 3
+        y: 1508
+        width: 10
+        height: 8
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 78dd76b43a61ff449b686febfbd26e54
+      internalID: -1131726702
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_6
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 1355
+        width: 60
+        height: 16
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ce2289ae6712053459f70170f634355c
+      internalID: -755152316
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_7
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1304
+        width: 31
+        height: 34
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cd8cba98f063ab34b97e14b8917c8e5d
+      internalID: -361854923
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_8
+      rect:
+        serializedVersion: 2
+        x: 11
+        y: 1304
+        width: 11
+        height: 5
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 598cccb2ef6647841bf3657008706894
+      internalID: -1482083222
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_9
+      rect:
+        serializedVersion: 2
+        x: 15
+        y: 1312
+        width: 4
+        height: 4
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 764d0a7c4b79fbb4c80f54a40fe09ff1
+      internalID: -1876369677
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_10
+      rect:
+        serializedVersion: 2
+        x: 241
+        y: 961
+        width: 897
+        height: 351
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 61fb4a2cf270e5d44ac5643cecafd0ea
+      internalID: 1497294283
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_11
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1280
+        width: 15
+        height: 23
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 61d6275d47f09e74b987b8b4c01c2694
+      internalID: -1905507543
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_12
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1194
+        width: 30
+        height: 103
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8a12bbbe3b4fd334d80ff7d78207c6a7
+      internalID: 2123481954
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_13
+      rect:
+        serializedVersion: 2
+        x: 25
+        y: 1294
+        width: 8
+        height: 6
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 784d7689a7ca3624385138bc19ef5b9c
+      internalID: -845264825
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_14
+      rect:
+        serializedVersion: 2
+        x: 19
+        y: 1278
+        width: 12
+        height: 9
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fe565e123c9c3b64f8de1f6df35669ed
+      internalID: 1964088860
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_15
+      rect:
+        serializedVersion: 2
+        x: 1257
+        y: 964
+        width: 808
+        height: 320
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fcb7532f9f296624698cc8795a8d8e10
+      internalID: 909852785
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_16
+      rect:
+        serializedVersion: 2
+        x: 66
+        y: 654
+        width: 517
+        height: 236
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b54603af2e573064aaf62a60ffbca791
+      internalID: -2105707480
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_17
+      rect:
+        serializedVersion: 2
+        x: 619
+        y: 647
+        width: 536
+        height: 255
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 96e74feba345a5c478821b694177d01c
+      internalID: 1775207104
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_18
+      rect:
+        serializedVersion: 2
+        x: 951
+        y: 882
+        width: 20
+        height: 12
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7604ade44a18a634cadd12c4168c8893
+      internalID: 470556498
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_19
+      rect:
+        serializedVersion: 2
+        x: 979
+        y: 890
+        width: 6
+        height: 5
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e98e84f59e61f4a4994c7f029c6b6728
+      internalID: 1749568571
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_20
+      rect:
+        serializedVersion: 2
+        x: 1404
+        y: 890
+        width: 4
+        height: 4
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: db8e84ad09430504188629d4be85bd77
+      internalID: -1523634289
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_21
+      rect:
+        serializedVersion: 2
+        x: 837
+        y: 882
+        width: 21
+        height: 4
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a985e599b74e64f438b23d759738fdc3
+      internalID: -1182010137
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_22
+      rect:
+        serializedVersion: 2
+        x: 1087
+        y: 880
+        width: 12
+        height: 5
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 29bfe61b369df1f4fbc15c1ff4312b6c
+      internalID: 640369805
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_23
+      rect:
+        serializedVersion: 2
+        x: 603
+        y: 738
+        width: 10
+        height: 7
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bbc9bb6f588e83a429f8648866a983c1
+      internalID: -121827514
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_24
+      rect:
+        serializedVersion: 2
+        x: 1172
+        y: 653
+        width: 513
+        height: 227
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bcd0f3fdb1b93184e8eda89d8e6db99c
+      internalID: -375828950
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_25
+      rect:
+        serializedVersion: 2
+        x: 1725
+        y: 653
+        width: 511
+        height: 225
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c56957b2d0b9ecb4f92d1e8c92624274
+      internalID: -1882501725
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_26
+      rect:
+        serializedVersion: 2
+        x: 63
+        y: 300
+        width: 517
+        height: 277
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c0f0c5dba60ee4d41bf49bd9e99f74c2
+      internalID: 1905153949
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_27
+      rect:
+        serializedVersion: 2
+        x: 1770
+        y: 518
+        width: 41
+        height: 56
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f30d983bd15ce884faffede1cc9aa37c
+      internalID: -319088535
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_28
+      rect:
+        serializedVersion: 2
+        x: 1794
+        y: 565
+        width: 10
+        height: 9
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e14b8a35c20a7be4191d3a360b1593fe
+      internalID: -164323673
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_29
+      rect:
+        serializedVersion: 2
+        x: 1905
+        y: 437
+        width: 330
+        height: 137
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 12fe2e8712edac44892a73a8cd7b5869
+      internalID: 1219643880
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_30
+      rect:
+        serializedVersion: 2
+        x: 620
+        y: 330
+        width: 386
+        height: 223
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 940d3d001744cf844a7ca8f6d2b9ab92
+      internalID: 1612583101
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_31
+      rect:
+        serializedVersion: 2
+        x: 1042
+        y: 322
+        width: 387
+        height: 236
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c8c2f3214ab0e144fa1ffc630081002f
+      internalID: 191541515
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_32
+      rect:
+        serializedVersion: 2
+        x: 1433
+        y: 458
+        width: 4
+        height: 7
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4ae03d53dd782d240ad325c2d700e1ea
+      internalID: -1474090964
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_33
+      rect:
+        serializedVersion: 2
+        x: 1434
+        y: 294
+        width: 449
+        height: 267
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d5c5bb258dd564845a7fa02c3df02d8a
+      internalID: 163814011
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_34
+      rect:
+        serializedVersion: 2
+        x: 1432
+        y: 401
+        width: 7
+        height: 13
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b713de4731b80ce4092b15f6363e89b5
+      internalID: -2109239457
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_35
+      rect:
+        serializedVersion: 2
+        x: 1437
+        y: 410
+        width: 13
+        height: 8
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 345339bc35c850f4bbde55fffb98a0fd
+      internalID: 1922694444
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_36
+      rect:
+        serializedVersion: 2
+        x: 1905
+        y: 301
+        width: 333
+        height: 134
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 06af9092382ac72489e9d5f935d02074
+      internalID: -1954952640
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_37
+      rect:
+        serializedVersion: 2
+        x: 1439
+        y: 385
+        width: 10
+        height: 20
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e2e3f64e42670324bbeb2e5ccc48e938
+      internalID: -1693636367
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_38
+      rect:
+        serializedVersion: 2
+        x: 1446
+        y: 401
+        width: 7
+        height: 8
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 05b5030bc463ba14497e86e07b74c39e
+      internalID: -1151827601
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_39
+      rect:
+        serializedVersion: 2
+        x: 1434
+        y: 392
+        width: 4
+        height: 5
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5515c755116dccb4183ca5ff9b36d03f
+      internalID: 53746548
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_40
+      rect:
+        serializedVersion: 2
+        x: 1451
+        y: 390
+        width: 10
+        height: 4
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1b0ce39895b768747971c714eb4ed4d3
+      internalID: 151544409
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_41
+      rect:
+        serializedVersion: 2
+        x: 1439
+        y: 349
+        width: 8
+        height: 11
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 43376e4bcc22caa46ba984bc1017105e
+      internalID: 1588908263
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_42
+      rect:
+        serializedVersion: 2
+        x: 1445
+        y: 318
+        width: 8
+        height: 18
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 512f220953565514f929329831f7d3f6
+      internalID: 615911132
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_43
+      rect:
+        serializedVersion: 2
+        x: 1451
+        y: 335
+        width: 5
+        height: 9
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 24b432b9584b4704db380af95e0cc115
+      internalID: 2019724147
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_44
+      rect:
+        serializedVersion: 2
+        x: 1377
+        y: 322
+        width: 6
+        height: 4
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 104968cdc8735df478c78264b8936792
+      internalID: 2087494409
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_45
+      rect:
+        serializedVersion: 2
+        x: 1409
+        y: 323
+        width: 4
+        height: 4
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5ed41869692a7cc4990f8b87c078d3f3
+      internalID: -582759642
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_46
+      rect:
+        serializedVersion: 2
+        x: 1436
+        y: 322
+        width: 7
+        height: 5
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e9dc765e190f5df499dc27cd51419bdb
+      internalID: 1373677855
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_47
+      rect:
+        serializedVersion: 2
+        x: 1151
+        y: 224
+        width: 59
+        height: 27
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0c784bbddcdbdeb43a54ae3dc38b8257
+      internalID: 306076222
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_48
+      rect:
+        serializedVersion: 2
+        x: 1226
+        y: 221
+        width: 71
+        height: 34
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d0b14560717916b47a9ac51095bc171b
+      internalID: 1329023572
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_49
+      rect:
+        serializedVersion: 2
+        x: 1329
+        y: 223
+        width: 12
+        height: 32
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2c456ba94bd387e44b1b8fe56dfffab7
+      internalID: -1603038868
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_50
+      rect:
+        serializedVersion: 2
+        x: 1410
+        y: 228
+        width: 28
+        height: 35
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ad0532fb2eb7a914288903c4af1d7b04
+      internalID: -352907024
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_51
+      rect:
+        serializedVersion: 2
+        x: 1457
+        y: 241
+        width: 13
+        height: 12
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d2658fc68befdc244864ebc286c9e64f
+      internalID: 2088396941
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_52
+      rect:
+        serializedVersion: 2
+        x: 1467
+        y: 230
+        width: 7
+        height: 11
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f186e8423bdfc9943a1ece0a6e08406c
+      internalID: -1398979647
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_53
+      rect:
+        serializedVersion: 2
+        x: 1536
+        y: 232
+        width: 27
+        height: 17
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4147cc4518cc06e438fe7f06cfc28139
+      internalID: -1246265818
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_54
+      rect:
+        serializedVersion: 2
+        x: 1229
+        y: 236
+        width: 5
+        height: 4
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c6b9bb6c5d8559140af44a06f677c146
+      internalID: 954943710
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_55
+      rect:
+        serializedVersion: 2
+        x: 1432
+        y: 0
+        width: 378
+        height: 238
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4489b035372fd4a438fe21b5d20e7d03
+      internalID: 837729877
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_56
+      rect:
+        serializedVersion: 2
+        x: 1454
+        y: 230
+        width: 7
+        height: 6
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3e5bf4a3f329f114cb00bb5311f9984a
+      internalID: -729683195
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_57
+      rect:
+        serializedVersion: 2
+        x: 1565
+        y: 232
+        width: 21
+        height: 5
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cf9221da2bb7f9647a94f598891e6721
+      internalID: -1016271659
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_58
+      rect:
+        serializedVersion: 2
+        x: 448
+        y: 68
+        width: 450
+        height: 161
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 28eebbdf646b84249a8fe2411c342994
+      internalID: 484588416
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_59
+      rect:
+        serializedVersion: 2
+        x: 942
+        y: 66
+        width: 452
+        height: 162
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 59e55c75c494fc84ea24cbe05373fbea
+      internalID: 1301688094
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_60
+      rect:
+        serializedVersion: 2
+        x: 1221
+        y: 224
+        width: 4
+        height: 4
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bd7e3ae2930c01a4fa4755fa7ee41487
+      internalID: 391060650
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_61
+      rect:
+        serializedVersion: 2
+        x: 1249
+        y: 228
+        width: 4
+        height: 6
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 558727ec35533b04bb25a51b96015621
+      internalID: 931138628
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_62
+      rect:
+        serializedVersion: 2
+        x: 1819
+        y: 70
+        width: 416
+        height: 164
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d8936ffff474aa540b39255a9e01924a
+      internalID: -1230388881
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_63
+      rect:
+        serializedVersion: 2
+        x: 1866
+        y: 224
+        width: 10
+        height: 5
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: aba0004d931fc224e835a964220cbb3a
+      internalID: -1898085521
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_64
+      rect:
+        serializedVersion: 2
+        x: 78
+        y: 74
+        width: 151
+        height: 149
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7cf1e1d2852dd5946941095861800f8b
+      internalID: -1222234965
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_65
+      rect:
+        serializedVersion: 2
+        x: 255
+        y: 76
+        width: 151
+        height: 147
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 364b0bd006e91144d81dcd00b15c640f
+      internalID: -1771003099
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_66
+      rect:
+        serializedVersion: 2
+        x: 1421
+        y: 203
+        width: 30
+        height: 16
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f5eb6683b83e2ed43966074e3b88b427
+      internalID: 1809087324
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_67
+      rect:
+        serializedVersion: 2
+        x: 1427
+        y: 183
+        width: 12
+        height: 18
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f2f076327e66745489ed78fece27777e
+      internalID: -1406216880
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_68
+      rect:
+        serializedVersion: 2
+        x: 1835
+        y: 191
+        width: 8
+        height: 11
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6333c14391da5364684c403c65c29935
+      internalID: -634066289
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_69
+      rect:
+        serializedVersion: 2
+        x: 1425
+        y: 176
+        width: 8
+        height: 7
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9a7d9c82681273641852351d7106184e
+      internalID: -400362263
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_70
+      rect:
+        serializedVersion: 2
+        x: 1431
+        y: 168
+        width: 4
+        height: 9
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 16319d6003c7e1e4cb38633e45b7d8b9
+      internalID: 1943191317
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_71
+      rect:
+        serializedVersion: 2
+        x: 1395
+        y: 140
+        width: 10
+        height: 4
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 73937abaa11f57a4989d0d505848080f
+      internalID: -2102774655
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_72
+      rect:
+        serializedVersion: 2
+        x: 1425
+        y: 133
+        width: 10
+        height: 33
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3d02d3ad60e46e04589af79d6cd94363
+      internalID: 52228830
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_73
+      rect:
+        serializedVersion: 2
+        x: 1393
+        y: 134
+        width: 6
+        height: 4
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: aa85ee88c4dff4b4bbe71d8f88e8bfdc
+      internalID: -364645439
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_74
+      rect:
+        serializedVersion: 2
+        x: 1429
+        y: 105
+        width: 5
+        height: 5
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6844934ff00de6a459dd6c419f2e1d01
+      internalID: -285138175
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CanalKeeper_Buttons_75
+      rect:
+        serializedVersion: 2
+        x: 1434
+        y: 97
+        width: 4
+        height: 9
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a0decab22fd8293489675898e5466c92
+      internalID: -665812394
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 2d571d1633ec9d84bbcb36d66af10099
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries:
+      - key: SpriteEditor.SliceSettings
+        value: '{"sliceOnImport":false,"gridCellCount":{"x":1.0,"y":1.0},"gridSpriteSize":{"x":64.0,"y":64.0},"gridSpriteOffset":{"x":0.0,"y":0.0},"gridSpritePadding":{"x":0.0,"y":0.0},"pivot":{"x":0.5,"y":0.5},"pivotPixels":{"x":0.0,"y":0.0},"autoSlicingMethod":0,"spriteAlignment":0,"pivotUnitMode":0,"slicingType":0,"keepEmptyRects":false,"isAlternate":false}'
+    nameFileIdTable:
+      CanalKeeper_Buttons_0: -4799880732817179066
+      CanalKeeper_Buttons_1: -418946329
+      CanalKeeper_Buttons_10: 1497294283
+      CanalKeeper_Buttons_11: -1905507543
+      CanalKeeper_Buttons_12: 2123481954
+      CanalKeeper_Buttons_13: -845264825
+      CanalKeeper_Buttons_14: 1964088860
+      CanalKeeper_Buttons_15: 909852785
+      CanalKeeper_Buttons_16: -2105707480
+      CanalKeeper_Buttons_17: 1775207104
+      CanalKeeper_Buttons_18: 470556498
+      CanalKeeper_Buttons_19: 1749568571
+      CanalKeeper_Buttons_2: -2092028635
+      CanalKeeper_Buttons_20: -1523634289
+      CanalKeeper_Buttons_21: -1182010137
+      CanalKeeper_Buttons_22: 640369805
+      CanalKeeper_Buttons_23: -121827514
+      CanalKeeper_Buttons_24: -375828950
+      CanalKeeper_Buttons_25: -1882501725
+      CanalKeeper_Buttons_26: 1905153949
+      CanalKeeper_Buttons_27: -319088535
+      CanalKeeper_Buttons_28: -164323673
+      CanalKeeper_Buttons_29: 1219643880
+      CanalKeeper_Buttons_3: -1986170490
+      CanalKeeper_Buttons_30: 1612583101
+      CanalKeeper_Buttons_31: 191541515
+      CanalKeeper_Buttons_32: -1474090964
+      CanalKeeper_Buttons_33: 163814011
+      CanalKeeper_Buttons_34: -2109239457
+      CanalKeeper_Buttons_35: 1922694444
+      CanalKeeper_Buttons_36: -1954952640
+      CanalKeeper_Buttons_37: -1693636367
+      CanalKeeper_Buttons_38: -1151827601
+      CanalKeeper_Buttons_39: 53746548
+      CanalKeeper_Buttons_4: -1288209017
+      CanalKeeper_Buttons_40: 151544409
+      CanalKeeper_Buttons_41: 1588908263
+      CanalKeeper_Buttons_42: 615911132
+      CanalKeeper_Buttons_43: 2019724147
+      CanalKeeper_Buttons_44: 2087494409
+      CanalKeeper_Buttons_45: -582759642
+      CanalKeeper_Buttons_46: 1373677855
+      CanalKeeper_Buttons_47: 306076222
+      CanalKeeper_Buttons_48: 1329023572
+      CanalKeeper_Buttons_49: -1603038868
+      CanalKeeper_Buttons_5: -1131726702
+      CanalKeeper_Buttons_50: -352907024
+      CanalKeeper_Buttons_51: 2088396941
+      CanalKeeper_Buttons_52: -1398979647
+      CanalKeeper_Buttons_53: -1246265818
+      CanalKeeper_Buttons_54: 954943710
+      CanalKeeper_Buttons_55: 837729877
+      CanalKeeper_Buttons_56: -729683195
+      CanalKeeper_Buttons_57: -1016271659
+      CanalKeeper_Buttons_58: 484588416
+      CanalKeeper_Buttons_59: 1301688094
+      CanalKeeper_Buttons_6: -755152316
+      CanalKeeper_Buttons_60: 391060650
+      CanalKeeper_Buttons_61: 931138628
+      CanalKeeper_Buttons_62: -1230388881
+      CanalKeeper_Buttons_63: -1898085521
+      CanalKeeper_Buttons_64: -1222234965
+      CanalKeeper_Buttons_65: -1771003099
+      CanalKeeper_Buttons_66: 1809087324
+      CanalKeeper_Buttons_67: -1406216880
+      CanalKeeper_Buttons_68: -634066289
+      CanalKeeper_Buttons_69: -400362263
+      CanalKeeper_Buttons_7: -361854923
+      CanalKeeper_Buttons_70: 1943191317
+      CanalKeeper_Buttons_71: -2102774655
+      CanalKeeper_Buttons_72: 52228830
+      CanalKeeper_Buttons_73: -364645439
+      CanalKeeper_Buttons_74: -285138175
+      CanalKeeper_Buttons_75: -665812394
+      CanalKeeper_Buttons_8: -1482083222
+      CanalKeeper_Buttons_9: -1876369677
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

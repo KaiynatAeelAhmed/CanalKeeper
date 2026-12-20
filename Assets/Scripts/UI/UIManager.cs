@@ -25,6 +25,9 @@ namespace CanalKeeper
         public Text hudMoneyText;
         public Text hudIncomeRateText;
         public Text hudDamButtonText;
+        public Image hudDamButtonImage;
+        public Sprite damOpenSprite;
+        public Sprite damClosedSprite;
         public Slider hudWaterQualitySlider;
         public Image hudWaterQualityFill;
 
@@ -54,6 +57,7 @@ namespace CanalKeeper
 
         [Header("End Screen UI")]
         public Text endTitleText;
+        public Text endSubtitleText;
         public Text endSummaryText;
         public Image[] endStarIcons;
         public Button watchAdButton;
@@ -349,8 +353,15 @@ namespace CanalKeeper
             if (hudIncomeRateText != null) hudIncomeRateText.text = $"${NumberFormatter.Format(gm.GetTotalIncomePerSecond())}/s";
             if (hudWaterQualitySlider != null) hudWaterQualitySlider.value = gm.CurrentWaterQuality / 100f;
             if (hudWaterQualityFill != null) hudWaterQualityFill.color = gm.CurrentWaterQuality < 30f ? Color.red : Color.cyan;
-            if (hudDamButtonText != null)
+            if (hudDamButtonImage != null && damOpenSprite != null && damClosedSprite != null)
             {
+                hudDamButtonImage.sprite = gm.IsDamClosed ? damClosedSprite : damOpenSprite;
+                hudDamButtonImage.color = Color.white;
+                if (hudDamButtonText != null) hudDamButtonText.gameObject.SetActive(false);
+            }
+            else if (hudDamButtonText != null)
+            {
+                hudDamButtonText.gameObject.SetActive(true);
                 hudDamButtonText.text = gm.IsDamClosed
                     ? $"DAM: CLOSED (+{Mathf.RoundToInt((gm.GetDamMultiplier() - 1f) * 100)}% Income)"
                     : "DAM: OPEN (Normal Flow)";
@@ -460,42 +471,59 @@ namespace CanalKeeper
                 bool won = gm.CurrentState == GameState.Won;
                 if (endTitleText != null)
                 {
-                    endTitleText.text = won ? "DAM GOOD JOB!\nSTAGE COMPLETE!" : "OH NO!\nDRIED OUT!";
+                    endTitleText.text = won ? "STAGE COMPLETE!" : "GAME OVER!";
                     endTitleText.color = Color.white;
                     endTitleText.fontStyle = FontStyle.Bold;
-                    endTitleText.rectTransform.localRotation = Quaternion.Euler(0f, 0f, won ? 2.0f : -2.0f);
+                    endTitleText.rectTransform.localRotation = Quaternion.Euler(0f, 0f, won ? 1.2f : -1.2f);
 
                     UITextGradient grad = endTitleText.GetComponent<UITextGradient>();
                     if (grad == null) grad = endTitleText.gameObject.AddComponent<UITextGradient>();
                     if (won)
                     {
-                        grad.topColor = new Color32(255, 246, 170, 255);    // bright sunlit gold
-                        grad.bottomColor = new Color32(255, 148, 28, 255);  // warm arcade orange
+                        grad.topColor = new Color32(255, 248, 178, 255);    // bright sunlit cream-gold
+                        grad.bottomColor = new Color32(255, 184, 28, 255);  // warm bubbly gold-yellow
                     }
                     else
                     {
-                        grad.topColor = new Color32(255, 226, 89, 255);     // warm bright yellow
+                        grad.topColor = new Color32(255, 224, 102, 255);    // bright yellow
                         grad.bottomColor = new Color32(255, 87, 51, 255);   // warm coral-orange
                     }
                     endTitleText.SetVerticesDirty();
 
-                    Outline outline = endTitleText.GetComponent<Outline>();
-                    if (outline == null) outline = endTitleText.gameObject.AddComponent<Outline>();
+                    // Remove any stacked duplicate Outline/Shadow components so zero ghosting occurs
+                    Outline[] outlines = endTitleText.GetComponents<Outline>();
+                    for (int o = 1; o < outlines.Length; o++) Destroy(outlines[o]);
+                    Outline outline = outlines.Length > 0 ? outlines[0] : endTitleText.gameObject.AddComponent<Outline>();
                     outline.effectColor = won
-                        ? new Color(0.03f, 0.07f, 0.18f, 1f)
-                        : new Color(0.18f, 0.06f, 0.03f, 1f);
-                    outline.effectDistance = new Vector2(4.5f, -4.5f);
+                        ? new Color(0.04f, 0.08f, 0.20f, 0.96f)
+                        : new Color(0.20f, 0.07f, 0.03f, 0.96f);
+                    outline.effectDistance = new Vector2(1.8f, -1.8f);
 
-                    Shadow shadow = endTitleText.GetComponent<Shadow>();
-                    if (shadow == null) shadow = endTitleText.gameObject.AddComponent<Shadow>();
-                    shadow.effectColor = new Color(0.02f, 0.04f, 0.10f, 0.90f);
-                    shadow.effectDistance = new Vector2(0f, -8f);
+                    Shadow[] shadows = endTitleText.GetComponents<Shadow>();
+                    Shadow dropShadow = null;
+                    foreach (Shadow sh in shadows)
+                    {
+                        if (sh is Outline) continue;
+                        if (dropShadow == null) dropShadow = sh;
+                        else Destroy(sh);
+                    }
+                    if (dropShadow == null) dropShadow = endTitleText.gameObject.AddComponent<Shadow>();
+                    dropShadow.effectColor = new Color(0.02f, 0.04f, 0.10f, 0.65f);
+                    dropShadow.effectDistance = new Vector2(0f, -3.5f);
 
                     UIMenuPolishAnimator anim = endTitleText.GetComponent<UIMenuPolishAnimator>();
                     if (anim == null) anim = endTitleText.gameObject.AddComponent<UIMenuPolishAnimator>();
                     anim.motionType = won ? UIPolishMotionType.VictoryPop : UIPolishMotionType.WobbleShake;
-                    anim.speed = won ? 2.6f : 3.2f;
-                    anim.amplitude = 0.08f;
+                    anim.speed = won ? 2.4f : 3.0f;
+                    anim.amplitude = 0.05f;
+                }
+
+                if (endSubtitleText != null)
+                {
+                    endSubtitleText.text = won ? "DAM GOOD JOB!" : "DRIED OUT!";
+                    endSubtitleText.color = won
+                        ? new Color(0.65f, 0.96f, 1.0f, 1f)
+                        : new Color(1.0f, 0.72f, 0.56f, 1f);
                 }
 
                 // Update 3 big shiny gold stars based on performance
@@ -526,8 +554,15 @@ namespace CanalKeeper
                         ? $"Final Cash: ${NumberFormatter.Format(gm.CurrentRunMoney)}\nWater Quality: {Mathf.RoundToInt(gm.CurrentWaterQuality)}%\nReward Earned: +{NumberFormatter.Format(gm.LastRunEarnedMetaCoins)} Coins"
                         : $"Water Quality dropped to 0%!\nConsolation Reward: +{NumberFormatter.Format(gm.LastRunEarnedMetaCoins)} Coins";
                 }
-                if (watchAdButton != null) watchAdButton.interactable = !gm.HasDoubledLastRun;
-                if (watchAdButtonText != null)
+                if (watchAdButton != null)
+                {
+                    watchAdButton.interactable = !gm.HasDoubledLastRun;
+                    if (watchAdButton.TryGetComponent<Image>(out Image adImg))
+                    {
+                        adImg.color = gm.HasDoubledLastRun ? new Color(0.6f, 0.6f, 0.6f, 0.75f) : Color.white;
+                    }
+                }
+                if (watchAdButtonText != null && watchAdButtonText.gameObject.activeSelf)
                     watchAdButtonText.text = gm.HasDoubledLastRun ? "2X REWARD CLAIMED!" : "▶ WATCH AD FOR 2X COINS (+3s)";
                 if (nextLevelButton != null)
                     nextLevelButton.gameObject.SetActive(won && (gm.CurrentLevelIndex + 1) < gm.stages.Length);

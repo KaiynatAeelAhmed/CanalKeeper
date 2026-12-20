@@ -47,6 +47,7 @@ public static class CanalKeeperProjectBuilder
     private const string MainMenuBgAssetPath = "Assets/Art/UI/MainMenu_BG.jpeg";
     private const string MainMenuLogoAssetPath = "Assets/Art/UI/CanalKeeper_Logo.png";
     private const string LevelSpritesheetPath = "Assets/Art/UI/LevelUI_Spritesheet.png";
+    private const string CustomButtonsSheetPath = "Assets/Art/UI/CanalKeeper_Buttons.png";
     private const string TopHudBackingName = "TopHudBackingBar";
     private const float WheelSlotClearRadius = 2.5f;
 
@@ -130,7 +131,11 @@ public static class CanalKeeperProjectBuilder
                 || FindChildRecursive(ui.mainMenuPanel.transform, "CanalKeeperLogo") == null))
             return true;
 
-        if (ui != null && (ui.levelSelectCoinsText == null || ui.endStarIcons == null || ui.endStarIcons.Length < 3 || ui.levelUnlockedTileSprite == null))
+        if (ui != null && (ui.levelSelectCoinsText == null || ui.endStarIcons == null || ui.endStarIcons.Length < 3 || ui.levelUnlockedTileSprite == null || ui.endSubtitleText == null || ui.damOpenSprite == null))
+            return true;
+
+        TextureImporter bgImp = AssetImporter.GetAtPath(MainMenuBgAssetPath) as TextureImporter;
+        if (bgImp != null && (bgImp.textureCompression != TextureImporterCompression.Uncompressed || bgImp.maxTextureSize < 4096))
             return true;
 
         return false;
@@ -144,6 +149,7 @@ public static class CanalKeeperProjectBuilder
     [MenuItem("CanalKeeper/Apply Daily Challenge & Cozy Kenney UI Makeover")]
     [MenuItem("CanalKeeper/Overhaul Live 3D Splash & Main Menu")]
     [MenuItem("CanalKeeper/Redesign Premium Main Menu")]
+    [MenuItem("CanalKeeper/Optimize UI Sprites, Anti-Aliasing & Crispness")]
     public static void ApplyURPAndVisualsToScene()
     {
         Directory.CreateDirectory("Assets/Scenes");
@@ -171,6 +177,7 @@ public static class CanalKeeperProjectBuilder
         }
 
         ConvertAllProjectMaterialsToURP();
+        OptimizeAllUISpritesAndVisualCrispness();
         ConfigureSceneLightingSkyboxAndVolume();
         ApplyWaterMaterialToSceneRiver(waterMat);
         BuildRiversideVillageEnvironment();
@@ -614,6 +621,7 @@ public static class CanalKeeperProjectBuilder
         SetRect(splashTxt.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 220));
 
         ConvertAllProjectMaterialsToURP();
+        OptimizeAllUISpritesAndVisualCrispness();
         ConfigureSceneLightingSkyboxAndVolume();
         BuildRiversideVillageEnvironment();
         ClearPropsAroundWheelSlots(WheelSlotClearRadius);
@@ -675,6 +683,7 @@ public static class CanalKeeperProjectBuilder
         urpAsset.supportsCameraDepthTexture = true;
         urpAsset.shadowDistance = 60f;
         urpAsset.msaaSampleCount = 4;
+        urpAsset.renderScale = 1.0f;
 
         SerializedObject urpSO = new SerializedObject(urpAsset);
         SerializedProperty mainShadowsProp = urpSO.FindProperty("m_MainLightShadowsSupported");
@@ -683,8 +692,13 @@ public static class CanalKeeperProjectBuilder
         if (softShadowsProp != null) softShadowsProp.boolValue = true;
         SerializedProperty shadowResProp = urpSO.FindProperty("m_MainLightShadowmapResolution");
         if (shadowResProp != null) shadowResProp.intValue = 2048;
+        SerializedProperty cascadeCountProp = urpSO.FindProperty("m_ShadowCascadeCount");
+        if (cascadeCountProp != null) cascadeCountProp.intValue = 2;
         urpSO.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(urpAsset);
+
+        QualitySettings.antiAliasing = 4;
+        QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
 
         GraphicsSettings.defaultRenderPipeline = urpAsset;
         if (QualitySettings.renderPipeline != null && !(QualitySettings.renderPipeline is UniversalRenderPipelineAsset))
@@ -857,6 +871,8 @@ public static class CanalKeeperProjectBuilder
                 camData = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
             }
             camData.renderPostProcessing = true;
+            camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            camData.antialiasingQuality = AntialiasingQuality.High;
             camData.volumeLayerMask = ~0;
             EditorUtility.SetDirty(camData);
         }
@@ -1842,7 +1858,10 @@ public static class CanalKeeperProjectBuilder
 
     private static void PolishFloatingWheelLabels()
     {
-        Sprite pillSprite = LoadOrConfigureSlicedSprite(KenneyPillSpritePath, new Vector4(24, 24, 24, 24));
+        var customBtns = LoadCustomButtonSprites();
+        Sprite woodPlateSprite = customBtns.TryGetValue("CanalKeeper_Buttons_62", out Sprite wp)
+            ? wp
+            : LoadOrConfigureSlicedSprite(KenneyPillSpritePath, new Vector4(24, 24, 24, 24));
         Camera cam = Camera.main;
 
         WaterWheelSlot[] slots = Object.FindObjectsByType<WaterWheelSlot>(FindObjectsSortMode.None);
@@ -1851,9 +1870,9 @@ public static class CanalKeeperProjectBuilder
             Transform wCanvasTr = slot.transform.Find("WorldLabelCanvas");
             if (wCanvasTr == null) continue;
 
-            // Position neatly slightly above and to the left (bank side) of each wheel so labels never overlap
-            wCanvasTr.localPosition = new Vector3(-1.35f, 1.55f, 0f);
-            wCanvasTr.localScale = Vector3.one * 0.0068f;
+            // Keep all 3 carved wooden wheel buttons comfortably on-screen on the left (not cut off!)
+            wCanvasTr.localPosition = new Vector3(-0.35f, 1.50f, 0f);
+            wCanvasTr.localScale = Vector3.one * 0.0064f;
             if (cam != null)
             {
                 wCanvasTr.rotation = cam.transform.rotation;
@@ -1866,10 +1885,10 @@ public static class CanalKeeperProjectBuilder
             RectTransform canvasRt = wCanvasTr.GetComponent<RectTransform>();
             if (canvasRt != null)
             {
-                canvasRt.sizeDelta = new Vector2(310f, 92f);
+                canvasRt.sizeDelta = new Vector2(300f, 108f);
             }
 
-            // Ensure dark semi-transparent rounded background pill behind the text (non-blocking)
+            // Carved wooden button plate behind PriceLabel (non-blocking so WheelSlot BoxCollider stays clickable)
             Transform bgTr = wCanvasTr.Find("LabelBackground");
             Image bgImg;
             if (bgTr == null)
@@ -1886,22 +1905,27 @@ public static class CanalKeeperProjectBuilder
             }
 
             StretchFull(bgImg.rectTransform);
-            if (pillSprite != null)
+            if (woodPlateSprite != null)
             {
-                bgImg.sprite = pillSprite;
-                bgImg.type = Image.Type.Sliced;
+                bgImg.sprite = woodPlateSprite;
+                bgImg.type = Image.Type.Simple;
+                bgImg.preserveAspect = false;
+                bgImg.color = Color.white;
             }
-            bgImg.color = new Color(0.05f, 0.09f, 0.16f, 0.84f);
+            else
+            {
+                bgImg.color = new Color(0.32f, 0.20f, 0.10f, 0.92f);
+            }
             bgImg.raycastTarget = false;
             EditorUtility.SetDirty(bgImg);
 
-            // Style PriceLabel text with crisp outline & drop shadow
+            // Crisp cream-gold carved wood label text
             Transform labelTr = wCanvasTr.Find("PriceLabel");
             if (labelTr != null && labelTr.TryGetComponent<Text>(out Text txt))
             {
                 txt.fontSize = 24;
                 txt.fontStyle = FontStyle.Bold;
-                txt.color = Color.white;
+                txt.color = new Color(1.0f, 0.96f, 0.84f, 1f);
                 txt.alignment = TextAnchor.MiddleCenter;
                 txt.resizeTextForBestFit = true;
                 txt.resizeTextMinSize = 15;
@@ -1911,10 +1935,10 @@ public static class CanalKeeperProjectBuilder
                 RectTransform txtRt = txt.rectTransform;
                 txtRt.anchorMin = Vector2.zero;
                 txtRt.anchorMax = Vector2.one;
-                txtRt.offsetMin = new Vector2(14f, 8f);
-                txtRt.offsetMax = new Vector2(-14f, -8f);
+                txtRt.offsetMin = new Vector2(18f, 12f);
+                txtRt.offsetMax = new Vector2(-18f, -12f);
 
-                ApplyTextOutlineAndShadow(txt.gameObject, new Color(0f, 0f, 0f, 0.85f), new Color(0f, 0f, 0f, 0.70f));
+                ApplyTextOutlineAndShadow(txt.gameObject, new Color(0.16f, 0.08f, 0.03f, 0.95f), new Color(0f, 0f, 0f, 0.65f));
                 EditorUtility.SetDirty(txt);
             }
 
@@ -2047,20 +2071,102 @@ public static class CanalKeeperProjectBuilder
         TextureImporter importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
         if (importer != null)
         {
+            int targetMaxSize = (assetPath == MainMenuBgAssetPath || assetPath == LevelSpritesheetPath) ? 4096 : 2048;
             bool needsReimport = importer.textureType != TextureImporterType.Sprite
                                  || importer.spriteImportMode != SpriteImportMode.Single
                                  || importer.spriteBorder != border
-                                 || importer.mipmapEnabled;
+                                 || importer.mipmapEnabled
+                                 || importer.filterMode != FilterMode.Bilinear
+                                 || importer.maxTextureSize != targetMaxSize
+                                 || importer.textureCompression != TextureImporterCompression.Uncompressed;
             if (needsReimport)
             {
                 importer.textureType = TextureImporterType.Sprite;
                 importer.spriteImportMode = SpriteImportMode.Single;
                 importer.spriteBorder = border;
                 importer.mipmapEnabled = false;
+                importer.filterMode = FilterMode.Bilinear;
+                importer.maxTextureSize = targetMaxSize;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.anisoLevel = 4;
                 importer.SaveAndReimport();
             }
         }
         return AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
+    }
+
+    private static void OptimizeAllUISpritesAndVisualCrispness()
+    {
+        // 1. Reimport all UI textures under Assets/Art/UI/ with Bilinear, Uncompressed, Mipmaps OFF, MaxSize 2048/4096
+        if (AssetDatabase.IsValidFolder("Assets/Art/UI"))
+        {
+            string[] texGuids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Art/UI" });
+            AssetDatabase.StartAssetEditing();
+            try
+            {
+                foreach (string guid in texGuids)
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    TextureImporter ti = AssetImporter.GetAtPath(path) as TextureImporter;
+                    if (ti == null) continue;
+
+                    bool isHeroSheet = path.Equals(MainMenuBgAssetPath, System.StringComparison.OrdinalIgnoreCase)
+                                    || path.Equals(LevelSpritesheetPath, System.StringComparison.OrdinalIgnoreCase)
+                                    || path.Equals(CustomButtonsSheetPath, System.StringComparison.OrdinalIgnoreCase);
+                    int targetMaxSize = isHeroSheet ? 4096 : 2048;
+
+                    bool changed = false;
+                    if (ti.filterMode != FilterMode.Bilinear) { ti.filterMode = FilterMode.Bilinear; changed = true; }
+                    if (ti.mipmapEnabled) { ti.mipmapEnabled = false; changed = true; }
+                    if (ti.maxTextureSize != targetMaxSize) { ti.maxTextureSize = targetMaxSize; changed = true; }
+                    if (ti.textureCompression != TextureImporterCompression.Uncompressed) { ti.textureCompression = TextureImporterCompression.Uncompressed; changed = true; }
+                    if (ti.anisoLevel < 4) { ti.anisoLevel = 4; changed = true; }
+
+                    // Ensure single sprites are Sprite type without altering Multiple-sliced LevelUI_Spritesheet
+                    if (ti.textureType != TextureImporterType.Sprite)
+                    {
+                        ti.textureType = TextureImporterType.Sprite;
+                        ti.spriteImportMode = SpriteImportMode.Single;
+                        changed = true;
+                    }
+
+                    if (changed)
+                    {
+                        ti.SaveAndReimport();
+                    }
+                }
+            }
+            finally
+            {
+                AssetDatabase.StopAssetEditing();
+            }
+        }
+
+        // 2. Enforce CanvasScaler (Scale With Screen Size, 1080x1920, Match 0.5) & crisp unstretched Text
+        Canvas mainCanvas = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None)
+            .FirstOrDefault(c => c.renderMode == RenderMode.ScreenSpaceOverlay);
+        if (mainCanvas != null)
+        {
+            CanvasScaler scaler = GetOrAddComponent<CanvasScaler>(mainCanvas.gameObject);
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
+            EditorUtility.SetDirty(scaler);
+
+            foreach (Text txt in mainCanvas.GetComponentsInChildren<Text>(true))
+            {
+                if (txt.rectTransform.localScale != Vector3.one)
+                {
+                    txt.rectTransform.localScale = Vector3.one;
+                }
+                EditorUtility.SetDirty(txt);
+            }
+        }
+
+        // 3. Ensure 3D Anisotropic Filtering & 4x MSAA in QualitySettings
+        QualitySettings.antiAliasing = 4;
+        QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
     }
 
     // =========================================================================
@@ -2992,38 +3098,54 @@ public static class CanalKeeperProjectBuilder
             RedesignPremiumMainMenu(ui, font, sprBlue, sprGreen, sprYellow, sprRed, sprGreyFlat, sprGreyDepth, sprBorder);
         }
 
-        // 2. Gameplay HUD Makeover (16:9 & 9:16 safe, zero overlap) + HUD Daily Challenge Badge
+        // 2. Gameplay HUD Makeover (Transparent top bar so 3D village shines through, generous top/side margins)
         if (ui.gameplayHudPanel != null)
         {
             Transform hud = ui.gameplayHudPanel.transform;
 
-            // Compact, crisp top HUD bar
+            // Make full-width TopHudBackingBar completely transparent (alpha = 0) so sunlit 3D village shows clearly!
             Transform barTr = hud.Find(TopHudBackingName);
-            if (barTr != null && barTr.TryGetComponent<Image>(out Image barImg))
+            if (barTr != null)
             {
-                RectTransform barRt = barImg.rectTransform;
-                barRt.anchorMin = new Vector2(0f, 1f);
-                barRt.anchorMax = new Vector2(1f, 1f);
-                barRt.pivot = new Vector2(0.5f, 1f);
-                barRt.anchoredPosition = new Vector2(0f, -10f);
-                barRt.sizeDelta = new Vector2(-28f, 214f);
-                ApplySlicedSprite(barImg, sprGreyDepth ?? sprGreyFlat, new Color(0.05f, 0.10f, 0.18f, 0.80f));
+                if (barTr.TryGetComponent<Image>(out Image barImg))
+                {
+                    barImg.color = new Color(0f, 0f, 0f, 0f);
+                    barImg.raycastTarget = false;
+                    EditorUtility.SetDirty(barImg);
+                }
+                // Hide StageTitlePill so Level 1 floats cleanly over the sunlit sky with Outline+Shadow
+                Transform stPill = barTr.Find("StageTitlePill");
+                if (stPill != null) stPill.gameObject.SetActive(false);
+
+                // Keep compact individual glass pills neatly aligned behind Money/Income and Water Quality
+                Transform econPill = barTr.Find("EconomyPill");
+                if (econPill != null && econPill.TryGetComponent<RectTransform>(out RectTransform epRt))
+                {
+                    SetRect(epRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(236f, -152f), new Vector2(400f, 118f));
+                }
+                Transform wqPill = barTr.Find("WaterQualityPill");
+                if (wqPill != null && wqPill.TryGetComponent<RectTransform>(out RectTransform wqRt))
+                {
+                    SetRect(wqRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-216f, -152f), new Vector2(348f, 108f));
+                }
             }
 
-            // Ensure top HUD elements never overlap at 16:9 or 9:16
-            SetChildRect(hud, "StageTitle", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -48), new Vector2(540, 50));
-            StyleChildText(hud, "StageTitle", 32, Color.white, true);
+            // Move "Level 1: Village Brook" lower (~26px down from top) with crisp Outline + Shadow
+            SetChildRect(hud, "StageTitle", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -74f), new Vector2(560f, 52f));
+            StyleChildText(hud, "StageTitle", 33, Color.white, true);
 
-            SetChildRect(hud, "MoneyText", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(240, -126), new Vector2(420, 62));
-            StyleChildText(hud, "MoneyText", 42, Color.white, true);
+            // Top-left Cash & Income with comfortable left padding
+            SetChildRect(hud, "MoneyText", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(252f, -138f), new Vector2(390f, 58f));
+            StyleChildText(hud, "MoneyText", 40, Color.white, true);
 
-            SetChildRect(hud, "IncomeRateText", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(240, -184), new Vector2(420, 48));
-            StyleChildText(hud, "IncomeRateText", 32, new Color(1f, 0.92f, 0.30f), true);
+            SetChildRect(hud, "IncomeRateText", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(252f, -188f), new Vector2(390f, 44f));
+            StyleChildText(hud, "IncomeRateText", 30, new Color(1f, 0.92f, 0.30f), true);
 
-            SetChildRect(hud, "WQLabel", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-215, -112), new Vector2(320, 36));
-            StyleChildText(hud, "WQLabel", 22, new Color(0.78f, 0.96f, 1f), true);
+            // Top-right Water Quality & Pause button with comfortable right padding
+            SetChildRect(hud, "WQLabel", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-232f, -134f), new Vector2(316f, 34f));
+            StyleChildText(hud, "WQLabel", 22, new Color(0.82f, 0.97f, 1f), true);
 
-            SetChildRect(hud, "WaterQualitySlider", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-215, -158), new Vector2(320, 38));
+            SetChildRect(hud, "WaterQualitySlider", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-232f, -176f), new Vector2(316f, 36f));
             if (ui.hudWaterQualitySlider != null)
             {
                 if (ui.hudWaterQualitySlider.TryGetComponent<Image>(out Image sBg))
@@ -3032,22 +3154,36 @@ public static class CanalKeeperProjectBuilder
                     ApplySlicedSprite(ui.hudWaterQualityFill, sprSliderFill ?? sprGreyFlat, Color.cyan);
             }
 
-            // Pause button cleanly tucked in top-right corner
-            SetChildRect(hud, "PauseBtn", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-62, -52), new Vector2(82, 72));
+            // Pause button cleanly padded from top-right edge
+            SetChildRect(hud, "PauseBtn", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-68f, -64f), new Vector2(82f, 72f));
             StyleButtonKenney(hud, "PauseBtn", sprSquareBlue ?? sprBlue, Color.white, 30);
 
-            // Daily Challenge compact pill right below top HUD bar
+            // Daily Challenge compact pill cleanly below StageTitle
             ui.hudDailyChallengeText = CreateOrUpdateDailyBadge(
                 hud,
                 "HudDailyBadge",
                 new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -252f), new Vector2(520f, 44f),
+                new Vector2(0f, -128f), new Vector2(460f, 42f),
                 sprBorder ?? sprGreyFlat,
-                font, 21);
+                font, 20);
 
-            // Vibrant Dam Toggle button anchored safely at bottom center
-            SetChildRect(hud, "DamToggleButton", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 92f), new Vector2(680f, 108f));
-            StyleButtonKenney(hud, "DamToggleButton", sprBlue, Color.white, 32);
+            // Custom sliced blue DAM: OPEN / CLOSE button anchored safely at bottom center
+            var customBtns = LoadCustomButtonSprites();
+            Sprite sprDamOpen = GetCustomBtn(customBtns, "CanalKeeper_Buttons_29");
+            Sprite sprDamClosed = GetCustomBtn(customBtns, "CanalKeeper_Buttons_36");
+            SetChildRect(hud, "DamToggleButton", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 88f), new Vector2(420f, 152f));
+            Transform damTr = hud.Find("DamToggleButton");
+            if (damTr != null && sprDamOpen != null)
+            {
+                ApplyCustomButtonSprite(damTr, sprDamOpen, true);
+                ui.hudDamButtonImage = damTr.GetComponent<Image>();
+                ui.damOpenSprite = sprDamOpen;
+                ui.damClosedSprite = sprDamClosed ?? sprDamOpen;
+            }
+            else
+            {
+                StyleButtonKenney(hud, "DamToggleButton", sprBlue, Color.white, 32);
+            }
         }
 
         // 3. Level Select Panel Premium Redesign (3 Themed Groups + Top-Right Coin Pill + Ribbon Header)
@@ -3465,7 +3601,15 @@ public static class CanalKeeperProjectBuilder
         logoImg.color = Color.white;
         logoImg.raycastTarget = false;
 
-        // Colorful Coral-Red Ribbon Banner neatly underneath the 3D logo with comfortable padding
+        // Premium Red Star-Studded Ribbon Banner neatly underneath the 3D logo
+        var customBtns = LoadCustomButtonSprites();
+        Sprite sprRedRibbon = GetCustomBtn(customBtns, "CanalKeeper_Buttons_0");
+        Sprite sprPlayCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_10");
+        Sprite sprShopCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_16");
+        Sprite sprDailyCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_17");
+        Sprite sprSettingsCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_24");
+        Sprite sprCreditsCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_25");
+
         GameObject ribbonObj = new GameObject("TitleRibbon");
         ribbonObj.transform.SetParent(titleGroup.transform, false);
         Image ribbonImg = ribbonObj.AddComponent<Image>();
@@ -3473,123 +3617,104 @@ public static class CanalKeeperProjectBuilder
         ribRt.anchorMin = new Vector2(0.5f, 1f);
         ribRt.anchorMax = new Vector2(0.5f, 1f);
         ribRt.pivot = new Vector2(0.5f, 1f);
-        ribRt.anchoredPosition = new Vector2(0f, -242f);
-        ribRt.sizeDelta = new Vector2(540f, 62f);
-        ribRt.localRotation = Quaternion.Euler(0f, 0f, -1.0f);
-        ApplySlicedSprite(ribbonImg, sprRed ?? sprYellow, new Color(0.96f, 0.34f, 0.24f, 1f));
+        ribRt.anchoredPosition = new Vector2(0f, -228f);
+        ribRt.sizeDelta = new Vector2(680f, 148f);
+        if (sprRedRibbon != null)
+        {
+            ribbonImg.sprite = sprRedRibbon;
+            ribbonImg.type = Image.Type.Simple;
+            ribbonImg.preserveAspect = true;
+            ribbonImg.color = Color.white;
+        }
+        else
+        {
+            ApplySlicedSprite(ribbonImg, sprRed ?? sprYellow, new Color(0.96f, 0.34f, 0.24f, 1f));
+        }
         ribbonImg.raycastTarget = false;
 
-        CreateRibbonWing(ribbonObj.transform, "LeftWing", new Vector2(-284f, -5f), new Vector2(52f, 48f), sprGreyFlat, new Color(0.72f, 0.20f, 0.14f, 0.95f));
-        CreateRibbonWing(ribbonObj.transform, "RightWing", new Vector2(284f, -5f), new Vector2(52f, 48f), sprGreyFlat, new Color(0.72f, 0.20f, 0.14f, 0.95f));
-
-        Text subTxt = CreateText(ribbonObj.transform, "SubtitleText", "WATER POWER TYCOON", font, 28, Color.white);
+        Text subTxt = CreateText(ribbonObj.transform, "SubtitleText", "WATER POWER TYCOON", font, 27, Color.white);
         subTxt.fontStyle = FontStyle.Bold;
         subTxt.raycastTarget = false;
-        StretchFull(subTxt.rectTransform);
-        ApplyTextOutlineAndShadow(subTxt.gameObject, new Color(0.06f, 0.04f, 0.12f, 0.95f), new Color(0f, 0f, 0f, 0.72f));
+        SetRect(subTxt.rectTransform, new Vector2(0.5f, 0.62f), new Vector2(0.5f, 0.62f), Vector2.zero, new Vector2(440f, 54f));
+        subTxt.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 0.8f);
+        ApplyTextOutlineAndShadow(subTxt.gameObject, new Color(0.18f, 0.03f, 0.03f, 0.96f), new Color(0f, 0f, 0f, 0.70f));
 
-        // Subtle Twinkling Golden Stars around the Logo
-        if (sprStar != null)
-        {
-            CreateTitleSparkle(titleGroup.transform, "Sparkle_TL", new Vector2(-365f, 75f), 42f, sprStar, new Color(1f, 0.92f, 0.35f), 0.0f);
-            CreateTitleSparkle(titleGroup.transform, "Sparkle_TR", new Vector2(365f, 82f), 38f, sprStar, new Color(1f, 0.95f, 0.55f), 1.4f);
-            CreateTitleSparkle(titleGroup.transform, "Sparkle_BL", new Vector2(-305f, -110f), 30f, sprStar, new Color(1f, 0.88f, 0.32f), 2.6f);
-            CreateTitleSparkle(titleGroup.transform, "Sparkle_BR", new Vector2(305f, -104f), 34f, sprStar, new Color(1f, 0.92f, 0.45f), 3.9f);
-        }
-
-        // 3. CLEAN LAYOUTGROUP BUTTON STACK (Lower Third, generous margin above FooterCredit)
+        // 3. CLEAN LAYOUTGROUP BUTTON STACK USING CUSTOM CanalKeeper_Buttons.png SPRITES
         GameObject stackObj = new GameObject("MenuButtonStack");
         stackObj.transform.SetParent(mm, false);
         RectTransform stackRt = stackObj.AddComponent<RectTransform>();
         stackRt.anchorMin = new Vector2(0.5f, 0f);
         stackRt.anchorMax = new Vector2(0.5f, 0f);
         stackRt.pivot = new Vector2(0.5f, 0f);
-        stackRt.anchoredPosition = new Vector2(0f, 78f);
-        stackRt.sizeDelta = new Vector2(680f, 308f);
+        stackRt.anchoredPosition = new Vector2(0f, 76f);
+        stackRt.sizeDelta = new Vector2(680f, 348f);
 
         VerticalLayoutGroup vlg = stackObj.AddComponent<VerticalLayoutGroup>();
-        vlg.spacing = 14f;
+        vlg.spacing = 12f;
         vlg.childAlignment = TextAnchor.MiddleCenter;
         vlg.childControlWidth = true;
         vlg.childControlHeight = false;
         vlg.childForceExpandWidth = true;
         vlg.childForceExpandHeight = false;
 
-        // Row 1: Big Rounded Green Button "▶ PLAY / LEVEL SELECT"
+        // Row 1: Chunky Green "PLAY / LEVEL SELECT" Custom Sprite Button
         if (playTr != null)
         {
             playTr.SetParent(stackObj.transform, false);
-            playTr.GetComponent<RectTransform>().sizeDelta = new Vector2(680f, 108f);
+            playTr.GetComponent<RectTransform>().sizeDelta = new Vector2(600f, 128f);
             LayoutElement playLe = GetOrAddComponent<LayoutElement>(playTr.gameObject);
-            playLe.preferredHeight = 108f;
-            Text playTxt = playTr.GetComponentInChildren<Text>(true);
-            if (playTxt != null) playTxt.text = "▶ PLAY / LEVEL SELECT";
-            StyleButtonKenney(stackObj.transform, "PlayBtn", sprGreen, Color.white, 36);
+            playLe.preferredHeight = 128f;
+            if (sprPlayCustom != null)
+            {
+                ApplyCustomButtonSprite(playTr, sprPlayCustom, true);
+            }
+            else
+            {
+                StyleButtonKenney(stackObj.transform, "PlayBtn", sprGreen, Color.white, 36);
+            }
             if (playTr.TryGetComponent<Button>(out Button playBtn))
             {
                 playBtn.onClick.RemoveAllListeners();
                 playBtn.onClick.AddListener(ui.OnClickOpenLevelSelect);
             }
-            Shadow playShadow = GetOrAddComponent<Shadow>(playTr.gameObject);
-            playShadow.effectColor = new Color(0.02f, 0.12f, 0.05f, 0.72f);
-            playShadow.effectDistance = new Vector2(0f, -7f);
             UIMenuPolishAnimator bounce = GetOrAddComponent<UIMenuPolishAnimator>(playTr.gameObject);
             bounce.motionType = UIPolishMotionType.GentleBounce;
             bounce.speed = 2.2f;
-            bounce.amplitude = 0.06f;
+            bounce.amplitude = 0.05f;
         }
 
-        // Row 2: UPGRADE SHOP (Orange) | DAILY (Red)
-        GameObject row2 = CreateButtonRow(stackObj.transform, "ButtonRow_2", 86f, 18f);
+        // Row 2: UPGRADE SHOP (Orange) | DAILY REWARDS (Red)
+        GameObject row2 = CreateButtonRow(stackObj.transform, "ButtonRow_2", 100f, 16f);
         if (shopTr != null)
         {
             shopTr.SetParent(row2.transform, false);
-            Text shopTxt = shopTr.GetComponentInChildren<Text>(true);
-            if (shopTxt != null) shopTxt.text = "UPGRADE SHOP";
-            StyleButtonKenney(row2.transform, "ShopBtn", sprYellow, new Color(1.0f, 0.72f, 0.20f, 1f), 25);
-            AddButtonCornerIcon(shopTr, sprCoin, new Color(1f, 0.96f, 0.75f));
-            Shadow sSh = GetOrAddComponent<Shadow>(shopTr.gameObject);
-            sSh.effectColor = new Color(0.18f, 0.08f, 0f, 0.65f);
-            sSh.effectDistance = new Vector2(0f, -6f);
+            if (sprShopCustom != null) ApplyCustomButtonSprite(shopTr, sprShopCustom, true);
+            else StyleButtonKenney(row2.transform, "ShopBtn", sprYellow, new Color(1.0f, 0.72f, 0.20f, 1f), 25);
         }
 
         Button dailyBtn = dailyTr != null
             ? dailyTr.GetComponent<Button>()
             : CreateButton(row2.transform, "DailyBtn", "★ DAILY", font, 25, Color.white, Color.white);
         dailyBtn.transform.SetParent(row2.transform, false);
-        Text dailyTxt = dailyBtn.GetComponentInChildren<Text>(true);
-        if (dailyTxt != null) dailyTxt.text = "★ DAILY";
         dailyBtn.onClick.RemoveAllListeners();
         dailyBtn.onClick.AddListener(ui.OnClickDailyChallenge);
-        StyleButtonKenney(row2.transform, "DailyBtn", sprRed, new Color(1.0f, 0.44f, 0.34f, 1f), 25);
-        AddButtonCornerIcon(dailyBtn.transform, sprStar, new Color(1f, 0.94f, 0.55f));
-        Shadow dSh = GetOrAddComponent<Shadow>(dailyBtn.gameObject);
-        dSh.effectColor = new Color(0.22f, 0.04f, 0.04f, 0.65f);
-        dSh.effectDistance = new Vector2(0f, -6f);
+        if (sprDailyCustom != null) ApplyCustomButtonSprite(dailyBtn.transform, sprDailyCustom, true);
+        else StyleButtonKenney(row2.transform, "DailyBtn", sprRed, new Color(1.0f, 0.44f, 0.34f, 1f), 25);
 
-        // Row 3: SETTINGS (Blue) | CREDITS (Slate/Purple)
-        GameObject row3 = CreateButtonRow(stackObj.transform, "ButtonRow_3", 86f, 18f);
+        // Row 3: SETTINGS (Blue) | CREDITS (Purple)
+        GameObject row3 = CreateButtonRow(stackObj.transform, "ButtonRow_3", 100f, 16f);
         if (setTr != null)
         {
             setTr.SetParent(row3.transform, false);
-            Text setTxt = setTr.GetComponentInChildren<Text>(true);
-            if (setTxt != null) setTxt.text = "⚙ SETTINGS";
-            StyleButtonKenney(row3.transform, "SettingsBtn", sprBlue, new Color(0.30f, 0.86f, 1.0f, 1f), 25);
-            Shadow setSh = GetOrAddComponent<Shadow>(setTr.gameObject);
-            setSh.effectColor = new Color(0.02f, 0.10f, 0.18f, 0.65f);
-            setSh.effectDistance = new Vector2(0f, -6f);
+            if (sprSettingsCustom != null) ApplyCustomButtonSprite(setTr, sprSettingsCustom, true);
+            else StyleButtonKenney(row3.transform, "SettingsBtn", sprBlue, new Color(0.30f, 0.86f, 1.0f, 1f), 25);
         }
 
         if (credTr != null)
         {
             credTr.SetParent(row3.transform, false);
-            Text credTxt = credTr.GetComponentInChildren<Text>(true);
-            if (credTxt != null) credTxt.text = "★ CREDITS";
-            StyleButtonKenney(row3.transform, "CreditsBtn", sprGreyGloss ?? sprGreyDepth, new Color(0.62f, 0.46f, 0.92f, 1f), 25);
-            AddButtonCornerIcon(credTr, sprStar, new Color(1f, 0.92f, 0.35f));
-            Shadow cSh = GetOrAddComponent<Shadow>(credTr.gameObject);
-            cSh.effectColor = new Color(0.08f, 0.04f, 0.18f, 0.65f);
-            cSh.effectDistance = new Vector2(0f, -6f);
+            if (sprCreditsCustom != null) ApplyCustomButtonSprite(credTr, sprCreditsCustom, true);
+            else StyleButtonKenney(row3.transform, "CreditsBtn", sprGreyGloss ?? sprGreyDepth, new Color(0.62f, 0.46f, 0.92f, 1f), 25);
         }
 
         // 4. FOOTER CREDIT (Clean bottom margin below MenuButtonStack)
@@ -4194,30 +4319,61 @@ public static class CanalKeeperProjectBuilder
         vlg.childForceExpandWidth = true;
         vlg.childForceExpandHeight = false;
 
-        // 2. Funky Multi-Layered Arcade Header Title
+        // 2. Single Clean Bubbly Arcade Header Title + Separate Subtitle (Zero double/ghost text!)
         if (titleTr != null)
         {
             titleTr.SetParent(contentObj.transform, false);
             LayoutElement le = GetOrAddComponent<LayoutElement>(titleTr.gameObject);
-            le.preferredHeight = 160f;
+            le.preferredHeight = 96f;
             if (titleTr.TryGetComponent<Text>(out Text endTitle))
             {
+                // Strip any stacked duplicate Outline/Shadow components first
+                foreach (Shadow sh in endTitle.GetComponents<Shadow>())
+                {
+                    Object.DestroyImmediate(sh);
+                }
+
                 endTitle.font = font;
+                endTitle.text = "STAGE COMPLETE!";
                 endTitle.fontSize = 58;
                 endTitle.fontStyle = FontStyle.Bold;
                 endTitle.color = Color.white;
                 endTitle.alignment = TextAnchor.MiddleCenter;
                 endTitle.resizeTextForBestFit = true;
                 endTitle.resizeTextMinSize = 36;
-                endTitle.resizeTextMaxSize = 62;
-                endTitle.lineSpacing = 1.12f;
+                endTitle.resizeTextMaxSize = 60;
                 endTitle.raycastTarget = false;
-                GetOrAddComponent<UITextGradient>(endTitle.gameObject);
+
+                UITextGradient grad = GetOrAddComponent<UITextGradient>(endTitle.gameObject);
+                grad.topColor = new Color32(255, 248, 178, 255);
+                grad.bottomColor = new Color32(255, 184, 28, 255);
+
+                Outline tightOutline = endTitle.gameObject.AddComponent<Outline>();
+                tightOutline.effectColor = new Color(0.04f, 0.08f, 0.20f, 0.96f);
+                tightOutline.effectDistance = new Vector2(1.8f, -1.8f);
+
+                Shadow softShadow = endTitle.gameObject.AddComponent<Shadow>();
+                softShadow.effectColor = new Color(0.02f, 0.04f, 0.10f, 0.65f);
+                softShadow.effectDistance = new Vector2(0f, -3.5f);
+
                 GetOrAddComponent<UIMenuPolishAnimator>(endTitle.gameObject);
-                ApplyTextOutlineAndShadow(endTitle.gameObject, new Color(0.03f, 0.07f, 0.18f, 1f), new Color(0.02f, 0.04f, 0.10f, 0.90f));
                 ui.endTitleText = endTitle;
             }
         }
+
+        // Clean separate subtitle line ("DAM GOOD JOB!" / "DRIED OUT!") with generous spacing
+        Text endSub = CreateText(contentObj.transform, "EndSubtitle", "DAM GOOD JOB!", font, 30, new Color(0.65f, 0.96f, 1.0f, 1f));
+        endSub.fontStyle = FontStyle.Bold;
+        endSub.raycastTarget = false;
+        LayoutElement subLe = endSub.gameObject.AddComponent<LayoutElement>();
+        subLe.preferredHeight = 44f;
+        Outline subOut = endSub.gameObject.AddComponent<Outline>();
+        subOut.effectColor = new Color(0.04f, 0.08f, 0.20f, 0.92f);
+        subOut.effectDistance = new Vector2(1.4f, -1.4f);
+        Shadow subSh = endSub.gameObject.AddComponent<Shadow>();
+        subSh.effectColor = new Color(0.02f, 0.04f, 0.10f, 0.55f);
+        subSh.effectDistance = new Vector2(0f, -2.5f);
+        ui.endSubtitleText = endSub;
 
         // 3. 3 Big Shiny Gold Stars below Header
         GameObject starsRow = new GameObject("EndStarsRow");
@@ -4278,63 +4434,104 @@ public static class CanalKeeperProjectBuilder
             }
         }
 
-        // 5. Golden Rounded "▶ WATCH AD FOR 2X COINS (+3s)" Button
+        // 5-8. Custom Sliced CanalKeeper_Buttons.png Buttons on EndRunPanel
+        var customBtns = LoadCustomButtonSprites();
+        Sprite sprAdCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_33");
+        Sprite sprNextCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_15");
+        Sprite sprRetryCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_30");
+        Sprite sprShopCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_16");
+        Sprite sprMenuCustom = GetCustomBtn(customBtns, "CanalKeeper_Buttons_31");
+
+        // 5. Golden "WATCH AD FOR 2X COINS" Custom Button
         if (adTr != null)
         {
             adTr.SetParent(contentObj.transform, false);
             LayoutElement adLe = GetOrAddComponent<LayoutElement>(adTr.gameObject);
-            adLe.preferredHeight = 94f;
-            Text adTxt = adTr.GetComponentInChildren<Text>(true);
-            if (adTxt != null) adTxt.text = "▶ WATCH AD FOR 2X COINS (+3s)";
-            StyleButtonKenney(contentObj.transform, "WatchAdBtn", sprYellow, new Color(1.0f, 0.78f, 0.16f, 1f), 28);
-            Shadow adSh = GetOrAddComponent<Shadow>(adTr.gameObject);
-            adSh.effectColor = new Color(0.18f, 0.09f, 0f, 0.70f);
-            adSh.effectDistance = new Vector2(0f, -6f);
+            adLe.preferredHeight = 132f;
+            if (sprAdCustom != null) ApplyCustomButtonSprite(adTr, sprAdCustom, true);
+            else StyleButtonKenney(contentObj.transform, "WatchAdBtn", sprYellow, new Color(1.0f, 0.78f, 0.16f, 1f), 28);
         }
 
-        // 6. Big Green Primary "NEXT LEVEL" Button
+        // 6. Teal/Green "NEXT LEVEL" Custom Button
         if (nextTr != null)
         {
             nextTr.SetParent(contentObj.transform, false);
             LayoutElement nxLe = GetOrAddComponent<LayoutElement>(nextTr.gameObject);
-            nxLe.preferredHeight = 104f;
-            Text nxTxt = nextTr.GetComponentInChildren<Text>(true);
-            if (nxTxt != null) nxTxt.text = "NEXT LEVEL";
-            StyleButtonKenney(contentObj.transform, "NextLevelBtn", sprGreen, Color.white, 36);
-            Shadow nxSh = GetOrAddComponent<Shadow>(nextTr.gameObject);
-            nxSh.effectColor = new Color(0.02f, 0.12f, 0.05f, 0.72f);
-            nxSh.effectDistance = new Vector2(0f, -7f);
+            nxLe.preferredHeight = 112f;
+            if (sprNextCustom != null) ApplyCustomButtonSprite(nextTr, sprNextCustom, true);
+            else StyleButtonKenney(contentObj.transform, "NextLevelBtn", sprGreen, Color.white, 36);
         }
 
-        // 7. Bottom Action Row: RETRY (Blue) | SHOP (Warm Orange/Yellow)
-        GameObject actionRow = CreateButtonRow(contentObj.transform, "EndActionRow", 88f, 22f);
+        // 7. Bottom Action Row: RETRY (Blue) | UPGRADE SHOP (Orange)
+        GameObject actionRow = CreateButtonRow(contentObj.transform, "EndActionRow", 104f, 22f);
         if (retryTr != null)
         {
             retryTr.SetParent(actionRow.transform, false);
-            Text rTxt = retryTr.GetComponentInChildren<Text>(true);
-            if (rTxt != null) rTxt.text = "RETRY";
-            StyleButtonKenney(actionRow.transform, "RetryEndBtn", sprBlue, Color.white, 30);
+            if (sprRetryCustom != null) ApplyCustomButtonSprite(retryTr, sprRetryCustom, true);
+            else StyleButtonKenney(actionRow.transform, "RetryEndBtn", sprBlue, Color.white, 30);
         }
         if (shopTr != null)
         {
             shopTr.SetParent(actionRow.transform, false);
-            Text sTxt = shopTr.GetComponentInChildren<Text>(true);
-            if (sTxt != null) sTxt.text = "SHOP";
-            StyleButtonKenney(actionRow.transform, "ShopEndBtn", sprYellow, new Color(1.0f, 0.70f, 0.18f, 1f), 30);
+            if (sprShopCustom != null) ApplyCustomButtonSprite(shopTr, sprShopCustom, true);
+            else StyleButtonKenney(actionRow.transform, "ShopEndBtn", sprYellow, new Color(1.0f, 0.70f, 0.18f, 1f), 30);
         }
 
-        // 8. Centered Bottom "MAIN MENU" Button (Slate Grey / Purple)
+        // 8. Centered Bottom "MAIN MENU" Custom Button
         Button endMenuBtn = menuTr != null
             ? menuTr.GetComponent<Button>()
             : CreateButton(contentObj.transform, "EndMainMenuBtn", "MAIN MENU", font, 28, Color.white, Color.white);
         endMenuBtn.transform.SetParent(contentObj.transform, false);
         LayoutElement emLe = GetOrAddComponent<LayoutElement>(endMenuBtn.gameObject);
-        emLe.preferredHeight = 82f;
-        Text emTxt = endMenuBtn.GetComponentInChildren<Text>(true);
-        if (emTxt != null) emTxt.text = "MAIN MENU";
+        emLe.preferredHeight = 96f;
         endMenuBtn.onClick.RemoveAllListeners();
         endMenuBtn.onClick.AddListener(ui.OnClickOpenMenu);
-        StyleButtonKenney(contentObj.transform, "EndMainMenuBtn", sprGreyGloss ?? sprGreyDepth, new Color(0.60f, 0.52f, 0.84f, 1f), 28);
+        if (sprMenuCustom != null) ApplyCustomButtonSprite(endMenuBtn.transform, sprMenuCustom, true);
+        else StyleButtonKenney(contentObj.transform, "EndMainMenuBtn", sprGreyGloss ?? sprGreyDepth, new Color(0.60f, 0.52f, 0.84f, 1f), 28);
+    }
+
+    private static System.Collections.Generic.Dictionary<string, Sprite> LoadCustomButtonSprites()
+    {
+        return AssetDatabase.LoadAllAssetsAtPath(CustomButtonsSheetPath)
+            .OfType<Sprite>()
+            .ToDictionary(s => s.name, s => s);
+    }
+
+    private static Sprite GetCustomBtn(System.Collections.Generic.Dictionary<string, Sprite> dict, string name)
+    {
+        return dict != null && dict.TryGetValue(name, out Sprite s) ? s : null;
+    }
+
+    private static void ApplyCustomButtonSprite(Transform btnTr, Sprite sprite, bool hideBakedLabelText)
+    {
+        if (btnTr == null || sprite == null) return;
+
+        // Remove any legacy corner badge icons so the custom artwork shines cleanly
+        Transform oldBadge = btnTr.Find("BtnBadgeIcon");
+        if (oldBadge != null) Object.DestroyImmediate(oldBadge.gameObject);
+
+        if (btnTr.TryGetComponent<Image>(out Image img))
+        {
+            img.sprite = sprite;
+            img.type = Image.Type.Simple;
+            img.preserveAspect = true;
+            img.color = Color.white;
+            EditorUtility.SetDirty(img);
+        }
+
+        if (hideBakedLabelText)
+        {
+            foreach (Text t in btnTr.GetComponentsInChildren<Text>(true))
+            {
+                t.gameObject.SetActive(false);
+            }
+        }
+
+        if (btnTr.GetComponent<UIButtonFeedback>() == null)
+        {
+            btnTr.gameObject.AddComponent<UIButtonFeedback>();
+        }
+        EditorUtility.SetDirty(btnTr.gameObject);
     }
 
     private static T CreateOrLoadAsset<T>(string path) where T : ScriptableObject
